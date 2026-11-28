@@ -8,7 +8,7 @@
   "top30_overlap": 23,
   "adjem_sd_ours": 12.958211992596233,
   "adjem_sd_torvik": 12.512455232753402,
-  "adjem_mae": 3.3151592527752367,
+  "adjem_mae": 3.315159252775238,
   "indiana": {
     "ours_rank": 33,
     "torvik_rank": 22,
