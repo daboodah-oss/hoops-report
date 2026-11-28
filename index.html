@@ -97,6 +97,7 @@
   .links a{border:1px solid var(--border);border-radius:20px;padding:6px 13px;color:var(--muted);text-decoration:none;font-size:13.5px;background:var(--surface)}
   footer{color:var(--muted);font-size:12.5px;padding:4px 16px 28px;max-width:1180px;margin:0 auto}
   svg text{font-size:20px;fill:var(--muted)}
+  text.gt-mark{paint-order:stroke;stroke:#2a2620;stroke-width:7px;stroke-linejoin:round}
   .mpara{margin:0 0 8px;line-height:1.5}
   .legend{font-size:12.5px;color:var(--muted);display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:4px}
   #top3Chips{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 0;min-width:0;align-content:flex-start}
@@ -267,6 +268,7 @@ function lineChart(series, opts){
   if(opts.zeroLine){ const y=Y(0); g += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="var(--muted)" stroke-dasharray="4 3"/>`; }
   (opts.vlines||[]).forEach(v=>{ if(v>x0 && v<x1){ const x=X(v);
     g += `<line x1="${x}" y1="${P.t}" x2="${x}" y2="${H-P.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 4" opacity="0.65"/>`; } });
+  g += `<rect x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}" fill="none" stroke="#6f675a" stroke-width="2"/>`;
   let paths = "";
   series.forEach(s=>{
     const d = s.points.map((p,i)=> (i? "L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ");
