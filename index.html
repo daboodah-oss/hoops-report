@@ -273,6 +273,7 @@ function lineChart(series, opts){
     paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2"${s.dash ? ' stroke-dasharray="6 4"' : ""}/>` +
       s.points.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="${s.color}"><title>${s.label}: ${fmt(p[1],1)}</title></circle>`).join("");
   });
+  if(opts.scaleOut){ opts.scaleOut.X = X; opts.scaleOut.Y = Y; opts.scaleOut.x0 = x0; opts.scaleOut.x1 = x1; }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}${paths}</svg>`;
 }
 
@@ -516,24 +517,26 @@ function renderGT(d, el, focusName, focusHome){
     let html = `<p class="hint" style="margin-bottom:4px">${caption}</p>` +
       `<div style="margin-bottom:6px"><button class="gt gtb${mode==="margin"?" on":""}" data-m="margin">Margin</button> ` +
       `<button class="gt gtb${mode==="points"?" on":""}" data-m="points">Points</button></div>` +
-      `<p class="hint" id="gtread" style="margin:0 0 2px">Tap the chart to see the score at that moment.</p>`;
+      `<p class="hint" style="margin:0 0 2px">Tap the chart to see the score at that moment.</p>`;
+    const sc = {};
     if(mode === "margin"){
-      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:300, zeroLine:true, vlines, x1:xEnd}) +
+      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:300, zeroLine:true, vlines, x1:xEnd, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusName} margin (points, by game minute)</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     } else {
       html += lineChart([
         {label: focusPtsName, color:"var(--accent)", points: focusPts},
         {label: oppName, color:"var(--accent2)", points: oppPts}
-      ], {h:300, vlines, x1:xEnd}) +
+      ], {h:300, vlines, x1:xEnd, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusPtsName}</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName}</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     }
     el.innerHTML = html;
     el.querySelectorAll("button.gt").forEach(b=> b.addEventListener("click", ()=> draw(b.dataset.m)));
-    // Tap-to-inspect: a tap anywhere on the chart drops a marker line and
-    // reads out the score at that moment (last scoring play at or before it).
+    // Tap-to-inspect: a tap drops a marker line on the chart and labels it
+    // right there: each team's score at that moment beside its line (or the
+    // margin, in Margin mode), and the clock under the axis. The moment is
+    // the last scoring play at or before the tap.
     const svg = el.querySelector("svg");
-    const read = el.querySelector("#gtread");
-    if(svg && read){
+    if(svg){
       svg.style.cursor = "crosshair";
       svg.addEventListener("pointerdown", ev=>{
         const rect = svg.getBoundingClientRect();
@@ -543,23 +546,39 @@ function renderGT(d, el, focusName, focusHome){
         for(const p of d.plays){ if(p.t / 60 <= min){ hs = p.home; as = p.away; lp = p; } else break; }
         const fs = focusHome ? hs : as, os = focusHome ? as : hs;
         const margin = fs - os;
-        // The readout describes the last play at or before the tap, so its
+        // The labels describe the last play at or before the tap, so the
         // clock comes from that play. The axis runs 0.6 min past the final
         // boundary (so the divider draws); a tap in that sliver, read raw,
         // invented an overtime the game never played.
         const gameEnd = 40 + 5 * Math.max(0, d.periods - 2);
         const labelMin = lp ? (lp.t / 60) : Math.min(min, gameEnd);
-        read.textContent = mode === "margin"
-          ? `${clockText(labelMin)} — ${focusName} ${margin >= 0 ? "+" : ""}${margin} (${focusName} ${fs}, ${oppName} ${os})`
-          : `${clockText(labelMin)} — ${focusName} ${fs}, ${oppName} ${os}`;
         svg.querySelectorAll(".gt-mark").forEach(m=> m.remove());
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        const NS = "http://www.w3.org/2000/svg";
+        const mk = (tag, attrs, text)=>{
+          const n = document.createElementNS(NS, tag);
+          for(const k in attrs) n.setAttribute(k, attrs[k]);
+          if(text !== undefined) n.textContent = text;
+          n.setAttribute("class", "gt-mark");
+          svg.appendChild(n);
+        };
         const x = 48 + (labelMin / xEnd) * (1060 - 48 - 10);
-        line.setAttribute("x1", x); line.setAttribute("x2", x);
-        line.setAttribute("y1", 10); line.setAttribute("y2", 300 - 24);
-        line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
-        line.setAttribute("class", "gt-mark");
-        svg.appendChild(line);
+        mk("line", {x1: x, x2: x, y1: 10, y2: 300 - 24, stroke: "var(--gt)", "stroke-width": 1.5});
+        // Score labels sit beside the marker, on the side with more room.
+        const toRight = x < 48 + (1060 - 48 - 10) * 0.68;
+        const ax = toRight ? x + 9 : x - 9, anchor = toRight ? "start" : "end";
+        if(mode === "margin"){
+          mk("text", {x: ax, y: Math.min(Math.max(sc.Y(margin) - 9, 26), 272), "text-anchor": anchor,
+            fill: "var(--accent)", "font-size": 24, "font-weight": 700}, (margin >= 0 ? "+" : "") + margin);
+        } else {
+          let yF = sc.Y(fs) - 9, yO = sc.Y(os) - 9;
+          if(Math.abs(yF - yO) < 26){ if(yF < yO) yO = yF + 26; else yF = yO + 26; }
+          yF = Math.min(Math.max(yF, 26), 272); yO = Math.min(Math.max(yO, 26), 272);
+          mk("text", {x: ax, y: yF, "text-anchor": anchor, fill: "var(--accent)", "font-size": 24, "font-weight": 700}, fs);
+          mk("text", {x: ax, y: yO, "text-anchor": anchor, fill: "var(--accent2)", "font-size": 24, "font-weight": 700}, os);
+        }
+        // Clock under the axis at the marker, clamped so it never clips.
+        const cx = Math.min(Math.max(x, 48 + 52), 1060 - 10 - 52);
+        mk("text", {x: cx, y: 296, "text-anchor": "middle", fill: "var(--gt)", "font-size": 20, "font-weight": 600}, clockText(labelMin));
       });
     }
   }
