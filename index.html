@@ -577,65 +577,72 @@ function renderGT(d, el, focusName, focusHome){
         // lost the fight on a rising line: the line kept climbing through
         // the label's row past the tapped point. An opaque plate with a
         // colored border guarantees the numbers always read clean.
-        const toRight = x < 48 + (1060 - 48 - 10) * 0.68;
+        // Chip placement is chosen against the actual line geometry: a
+        // dozen candidate spots around the tapped point are scored by how
+        // many line segments (or play dots) would pass through the chip,
+        // and the clearest spot wins. Checking only the height at the
+        // marker lost whenever a line kept climbing past the chip.
         const chipH = 32;
-        const chipGeom = (value, text)=>{
+        const pxLine = pts => pts.map(p => [sc.X(p[0]), sc.Y(p[1])]);
+        const lines = mode === "margin" ? [pxLine(marginPts)] : [pxLine(focusPts), pxLine(oppPts)];
+        const segsCross = (ax, ay, bx, by, cx2, cy2, dx, dy)=>{
+          const d1 = (dx-cx2)*(ay-cy2)-(dy-cy2)*(ax-cx2), d2 = (dx-cx2)*(by-cy2)-(dy-cy2)*(bx-cx2);
+          const d3 = (bx-ax)*(cy2-ay)-(by-ay)*(cx2-ax), d4 = (bx-ax)*(dy-ay)-(by-ay)*(dx-ax);
+          return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+        };
+        const segHitsRect = (x1, y1, x2, y2, r)=>{
+          if(x1 >= r.x0 && x1 <= r.x1 && y1 >= r.y0 && y1 <= r.y1) return true;
+          if(x2 >= r.x0 && x2 <= r.x1 && y2 >= r.y0 && y2 <= r.y1) return true;
+          return segsCross(x1, y1, x2, y2, r.x0, r.y0, r.x1, r.y0) ||
+                 segsCross(x1, y1, x2, y2, r.x1, r.y0, r.x1, r.y1) ||
+                 segsCross(x1, y1, x2, y2, r.x1, r.y1, r.x0, r.y1) ||
+                 segsCross(x1, y1, x2, y2, r.x0, r.y1, r.x0, r.y0);
+        };
+        const placeChip = (value, text, avoidRects)=>{
           const chipW = String(text).length * 13.5 + 24;
-          const cx = toRight ? x + 10 + chipW / 2 : x - 10 - chipW / 2;
           const py = sc.Y(value);
-          let top = py - chipH - 10;
-          if(top < 13) top = py + 10;
-          top = Math.min(Math.max(top, 13), 276 - chipH - 2);
-          return { cx, chipW, top, py };
-        };
-        // A chip that lands on a line leaves a play dot peeking at its
-        // edge (Jeff's screenshot, Nov 28). Shift the chip (or the stacked
-        // pair, together) until no chip covers either line's height at the
-        // marker, preferring up, then down, then accept.
-        const clearOf = (geoms, dys)=>{
-          for(let pass = 0; pass < 3; pass++){
-            const bad = geoms.find(g=> dys.some(dy=> dy > g.top - 3 && dy < g.top + chipH + 3));
-            if(!bad) return;
-            const dy = dys.find(dv=> dv > bad.top - 3 && dv < bad.top + chipH + 3);
-            const lo = Math.min(...geoms.map(g=>g.top)), hi = Math.max(...geoms.map(g=>g.top)) + chipH;
-            const upBy = bad.top - dy + chipH + 3;
-            if(lo - upBy >= 13){ geoms.forEach(g=> g.top -= upBy); continue; }
-            const dnBy = dy + 3 - bad.top;
-            if(hi + dnBy <= 274){ geoms.forEach(g=> g.top += dnBy); continue; }
-            return;
+          const sides = x < 48 + (1060 - 48 - 10) * 0.68 ? [1, -1] : [-1, 1];
+          const tops = [py - chipH - 10, py - chipH / 2, py + 10, py - chipH - 40, py + 40];
+          let best = null;
+          for(const side of sides){
+            for(const rawTop of tops){
+              const top = Math.min(Math.max(rawTop, 12), 274 - chipH);
+              const x0 = Math.min(Math.max(side === 1 ? x + 10 : x - 10 - chipW, 50), 1050 - chipW);
+              const r = { x0: x0 - 3, y0: top - 3, x1: x0 + chipW + 3, y1: top + chipH + 3 };
+              let score = 0;
+              for(const line of lines)
+                for(let i = 0; i < line.length - 1; i++)
+                  if(segHitsRect(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1], r)) score++;
+              for(const a of avoidRects)
+                if(r.x0 < a.x1 + 4 && r.x1 > a.x0 - 4 && r.y0 < a.y1 + 4 && r.y1 > a.y0 - 4) score += 100;
+              if(!best || score < best.score) best = { score, x0, top, chipW };
+              if(score === 0 && side === sides[0] && rawTop === tops[0]) return best;
+            }
           }
+          return best;
         };
+        const drawnRects = [];
         const drawChip = (g, color, text)=>{
           const r = document.createElementNS(NS, "rect");
-          r.setAttribute("x", g.cx - g.chipW / 2); r.setAttribute("y", g.top);
+          r.setAttribute("x", g.x0); r.setAttribute("y", g.top);
           r.setAttribute("width", g.chipW); r.setAttribute("height", chipH);
           r.setAttribute("rx", 8); r.setAttribute("fill", "#16140f");
           r.setAttribute("stroke", color); r.setAttribute("stroke-width", 1.5);
           r.setAttribute("class", "gt-mark");
           svg.appendChild(r);
+          drawnRects.push({ x0: g.x0, y0: g.top, x1: g.x0 + g.chipW, y1: g.top + chipH });
           // Baseline at top+24 centers the digits optically (cap height
           // is ~0.69 of the 24px font); top+23 left them a touch high.
-          const t = mk("text", {x: g.cx, y: g.top + 24, "text-anchor": "middle",
+          const t = mk("text", {x: g.x0 + g.chipW / 2, y: g.top + 24, "text-anchor": "middle",
             fill: color, "font-size": 24, "font-weight": 700}, text);
           t.style.stroke = "none"; t.style.paintOrder = "normal";
         };
         if(mode === "margin"){
           const txt = (margin >= 0 ? "+" : "") + margin;
-          const g = chipGeom(margin, txt);
-          clearOf([g], [g.py]);
-          drawChip(g, "var(--accent)", txt);
+          drawChip(placeChip(margin, txt, drawnRects), "var(--accent)", txt);
         } else {
-          const tF = String(fs), tO = String(os);
-          const gF = chipGeom(fs, tF), gO = chipGeom(os, tO);
-          const pair = gF.top <= gO.top ? [gF, gO] : [gO, gF];
-          if(pair[1].top - pair[0].top < chipH + 6){
-            // Close game: stack the pair so the chips never overlap.
-            pair[1].top = pair[0].top + chipH + 6;
-            if(pair[1].top > 276 - chipH - 2){ pair[1].top = 276 - chipH - 2; pair[0].top = pair[1].top - chipH - 6; }
-          }
-          clearOf([gF, gO], [gF.py, gO.py]);
-          drawChip(gF, "var(--accent)", tF);
-          drawChip(gO, "var(--accent2)", tO);
+          drawChip(placeChip(fs, String(fs), drawnRects), "var(--accent)", String(fs));
+          drawChip(placeChip(os, String(os), drawnRects), "var(--accent2)", String(os));
         }
         // Clock under the axis at the marker, clamped so it never clips.
         const cx = Math.min(Math.max(x, 48 + 52), 1060 - 10 - 52);
