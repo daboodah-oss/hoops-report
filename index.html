@@ -539,16 +539,22 @@ function renderGT(d, el, focusName, focusHome){
         const rect = svg.getBoundingClientRect();
         const vx = (ev.clientX - rect.left) * (1060 / rect.width); // viewBox units
         const min = Math.max(0, Math.min(xEnd, (vx - 48) / (1060 - 48 - 10) * xEnd));
-        let hs = 0, as = 0;
-        for(const p of d.plays){ if(p.t / 60 <= min){ hs = p.home; as = p.away; } else break; }
+        let hs = 0, as = 0, lp = null;
+        for(const p of d.plays){ if(p.t / 60 <= min){ hs = p.home; as = p.away; lp = p; } else break; }
         const fs = focusHome ? hs : as, os = focusHome ? as : hs;
         const margin = fs - os;
+        // The readout describes the last play at or before the tap, so its
+        // clock comes from that play. The axis runs 0.6 min past the final
+        // boundary (so the divider draws); a tap in that sliver, read raw,
+        // invented an overtime the game never played.
+        const gameEnd = 40 + 5 * Math.max(0, d.periods - 2);
+        const labelMin = lp ? (lp.t / 60) : Math.min(min, gameEnd);
         read.textContent = mode === "margin"
-          ? `${clockText(min)} — ${focusName} ${margin >= 0 ? "+" : ""}${margin} (${focusName} ${fs}, ${oppName} ${os})`
-          : `${clockText(min)} — ${focusName} ${fs}, ${oppName} ${os}`;
+          ? `${clockText(labelMin)} — ${focusName} ${margin >= 0 ? "+" : ""}${margin} (${focusName} ${fs}, ${oppName} ${os})`
+          : `${clockText(labelMin)} — ${focusName} ${fs}, ${oppName} ${os}`;
         svg.querySelectorAll(".gt-mark").forEach(m=> m.remove());
         const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        const x = 48 + (min / xEnd) * (1060 - 48 - 10);
+        const x = 48 + (labelMin / xEnd) * (1060 - 48 - 10);
         line.setAttribute("x1", x); line.setAttribute("x2", x);
         line.setAttribute("y1", 10); line.setAttribute("y2", 300 - 24);
         line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
