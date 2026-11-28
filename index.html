@@ -558,7 +558,14 @@ function renderGT(d, el, focusName, focusHome){
         const NS = "http://www.w3.org/2000/svg";
         const mk = (tag, attrs, text)=>{
           const n = document.createElementNS(NS, tag);
-          for(const k in attrs) n.setAttribute(k, attrs[k]);
+          for(const k in attrs){
+            // fill and font-size go through inline style, not attributes:
+            // the stylesheet's "svg text" rule overrides presentation
+            // attributes, so attribute fills rendered muted gray.
+            if(k === "fill") n.style.fill = attrs[k];
+            else if(k === "font-size") n.style.fontSize = attrs[k] + "px";
+            else n.setAttribute(k, attrs[k]);
+          }
           if(text !== undefined) n.textContent = text;
           n.setAttribute("class", "gt-mark");
           svg.appendChild(n);
