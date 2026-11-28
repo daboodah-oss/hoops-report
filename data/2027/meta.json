@@ -1,15 +1,15 @@
 {
   "season": 2027,
-  "built_utc": "2026-11-28T11:34:07+00:00",
-  "games_d1": 1183,
+  "built_utc": "2026-11-28T05:22:10+00:00",
+  "games_d1": 1182,
   "teams": 365,
   "last_game_date": "2026-11-27",
-  "league_avg": 108.0438,
+  "league_avg": 108.044,
   "iterations": 27,
   "box_order_check": {
-    "rows": 2366,
+    "rows": 2364,
     "mismatches": 0,
-    "naive_reading_wrong": 1183
+    "naive_reading_wrong": 1182
   },
   "engine": {
     "hca": 3.0,
@@ -39,22 +39,5 @@
   "gametracker": {
     "games": 8,
     "unverified": []
-  },
-  "inputs": {
-    "torvik_2027_gamestats.json": {
-      "fetched_utc": "2026-11-28T06:40:13+00:00",
-      "sha256": "e7f1ba496a8555c5720e89d2fc89b68b66710c1acd8bd421513e586bee3badff",
-      "via": "collector"
-    },
-    "torvik_2027_team_results.csv": {
-      "fetched_utc": "2026-11-28T06:40:17+00:00",
-      "sha256": "98261ac64f59927c9614498105073cb0fac33a6496da075b8e48f4206ae50694",
-      "via": "collector"
-    },
-    "torvik_2027_players.json": {
-      "fetched_utc": "2026-11-28T06:40:20+00:00",
-      "sha256": "d8bd392bc1013e86aa8ee4227ce8e4fa54323736a557effd78a47a8cff98e13d",
-      "via": "collector"
-    }
   }
 }

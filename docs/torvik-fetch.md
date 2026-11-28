@@ -23,6 +23,12 @@ Gates unchanged: pytest (including the box-order regression test) runs first in 
 
 `.github/scripts/commit_data.sh`, route `auto` (default): try a direct push to the run's branch; if refused (ruleset requires a PR, or the branch moved), push `data/run-<date>-<run id>`, open a PR with the `GITHUB_TOKEN` and merge it (or enable auto-merge if checks or reviews are required).  The log says which route was taken.  `workflow_dispatch` input `commit_route: pr` forces the PR route.
 
+Verified 2026-11-28 on the dev branch (not yet on `main`):
+
+- Run 46140458662 (`auto`, dev branch): seeded from `raw-cache`, all three inputs `via: collector`, pipeline and ESPN fetches succeeded, direct push accepted.  Committed `ratings.csv`, `games.csv`, `team_games.csv`, `players.csv` and the gametracker index were byte-identical to a local run over the same Torvik bytes.  `validation.json` differed only in the 16th digit of `pearson_adjem` (unpinned numpy/scipy versions, not the fetch layer).
+- Run 46140587698 (`pr`, dev branch): data branch pushed, then `gh pr create` refused: **"GitHub Actions is not permitted to create or approve pull requests."**  The PR route needs the repo setting Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".  If the `main` ruleset also requires approvals or status checks, the bot PR waits on auto-merge (PRs opened by `GITHUB_TOKEN` do not trigger the `tests` workflow), so the ruleset should require 0 approvals and no status checks, or list GitHub Actions as a bypass actor (then the direct push simply succeeds).
+- Direct push to `main` under the Tier 1 ruleset is still unproven: it can only be tested by a run on `main` after merge.  With `auto`, the first such run logs either "direct push to main accepted" or "refused; using the PR route".
+
 ## Running it cold
 
 Collector host (Budzilla's VM today; Jeff's NAS is the alternative), daily before the 06:17 ET workflow:

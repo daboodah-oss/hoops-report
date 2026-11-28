@@ -20,8 +20,11 @@ if [ "${COMMIT_ROUTE:-auto}" = "auto" ]; then
 fi
 head="data/run-$day-${GITHUB_RUN_ID}"
 git push -q origin "HEAD:refs/heads/$head"
-url=$(gh pr create --base "$base" --head "$head" --title "$msg" \
-  --body "Automated data commit from daily-pipeline run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}.  Tests, box-order check and pipeline already passed in that run.")
+if ! url=$(gh pr create --base "$base" --head "$head" --title "$msg" \
+  --body "Automated data commit from daily-pipeline run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}.  Tests, box-order check and pipeline already passed in that run."); then
+  echo "::error::could not open a PR.  Data is on branch $head.  Fix: Settings > Actions > General > Workflow permissions > allow GitHub Actions to create and approve pull requests (docs/torvik-fetch.md)"
+  exit 1
+fi
 echo "opened $url"
 if gh pr merge "$url" --merge --delete-branch; then
   echo "::notice::merged $url"
