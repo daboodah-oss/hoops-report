@@ -71,6 +71,8 @@
   th:first-child,td:first-child{text-align:left}
   th.l,td.l{text-align:left}
   th{cursor:pointer;user-select:none;color:var(--text);font-weight:600;background:#3f3e3a;box-shadow:inset 0 -2px 0 #ece7dd}
+  th.sorted{color:#fff}
+  th .sarr{font-size:9px;margin-left:4px;color:#ece7dd}
   tbody tr{cursor:pointer}
   tbody tr:hover{background:var(--surface2)}
   tr.focus{background:var(--surface2);font-weight:600}
@@ -665,6 +667,22 @@ function renderTop3(){
   }));
 }
 
+function syncSortArrows(tableId, key, dir){
+  document.querySelectorAll("#" + tableId + " th").forEach(th=>{
+    const on = th.dataset.k === key;
+    th.classList.toggle("sorted", on);
+    let s = th.querySelector(".sarr");
+    if(on){
+      if(!s){ s = document.createElement("span"); s.className = "sarr"; th.appendChild(s); }
+      s.textContent = dir === 1 ? "▲" : "▼";
+      th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+    } else {
+      if(s) s.remove();
+      th.removeAttribute("aria-sort");
+    }
+  });
+}
+
 function renderPlayers(){
   const k = state.pSortK, dir = state.pSortDir;
   const ps = state.players.filter(p=>p.team===state.focus).sort((a,b)=>{
@@ -678,6 +696,7 @@ function renderPlayers(){
     `<td>${fmt(p.reb_pg)}</td><td>${fmt(p.ast_pg)}</td><td>${fmt(p.efg,1)}</td><td>${fmt(p.ts,1)}</td>` +
     `<td>${fmt(p.usg,1)}</td><td>${fmt(p.ortg,0)}</td></tr>`).join("") ||
     "<tr><td colspan='10'>No player data for this team.</td></tr>";
+  syncSortArrows("playerTable", k, dir);
 }
 
 function renderRatings(){
@@ -697,6 +716,7 @@ function renderRatings(){
     `<td>${fmt(r.Barthag,3)}</td><td>${fmt(r.pace)}</td></tr>`).join("");
   document.querySelectorAll("#ratingsTable tbody tr").forEach(tr=>
     tr.addEventListener("click", ()=> askSwitchPrimary(tr.dataset.team)));
+  syncSortArrows("ratingsTable", state.sortK, state.sortDir);
 }
 
 // Polls (AP + Coaches) load live from ESPN, same open API as GameTracker.
