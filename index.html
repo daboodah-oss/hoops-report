@@ -583,10 +583,27 @@ function renderGT(d, el, focusName, focusHome){
           const chipW = String(text).length * 13.5 + 24;
           const cx = toRight ? x + 10 + chipW / 2 : x - 10 - chipW / 2;
           const py = sc.Y(value);
-          let top = py - chipH - 7;
-          if(top < 13) top = py + 7;
+          let top = py - chipH - 10;
+          if(top < 13) top = py + 10;
           top = Math.min(Math.max(top, 13), 276 - chipH - 2);
-          return { cx, chipW, top };
+          return { cx, chipW, top, py };
+        };
+        // A chip that lands on a line leaves a play dot peeking at its
+        // edge (Jeff's screenshot, Nov 28). Shift the chip (or the stacked
+        // pair, together) until no chip covers either line's height at the
+        // marker, preferring up, then down, then accept.
+        const clearOf = (geoms, dys)=>{
+          for(let pass = 0; pass < 3; pass++){
+            const bad = geoms.find(g=> dys.some(dy=> dy > g.top - 3 && dy < g.top + chipH + 3));
+            if(!bad) return;
+            const dy = dys.find(dv=> dv > bad.top - 3 && dv < bad.top + chipH + 3);
+            const lo = Math.min(...geoms.map(g=>g.top)), hi = Math.max(...geoms.map(g=>g.top)) + chipH;
+            const upBy = bad.top - dy + chipH + 3;
+            if(lo - upBy >= 13){ geoms.forEach(g=> g.top -= upBy); continue; }
+            const dnBy = dy + 3 - bad.top;
+            if(hi + dnBy <= 274){ geoms.forEach(g=> g.top += dnBy); continue; }
+            return;
+          }
         };
         const drawChip = (g, color, text)=>{
           const r = document.createElementNS(NS, "rect");
@@ -596,21 +613,27 @@ function renderGT(d, el, focusName, focusHome){
           r.setAttribute("stroke", color); r.setAttribute("stroke-width", 1.5);
           r.setAttribute("class", "gt-mark");
           svg.appendChild(r);
-          const t = mk("text", {x: g.cx, y: g.top + 23, "text-anchor": "middle",
+          // Baseline at top+24 centers the digits optically (cap height
+          // is ~0.69 of the 24px font); top+23 left them a touch high.
+          const t = mk("text", {x: g.cx, y: g.top + 24, "text-anchor": "middle",
             fill: color, "font-size": 24, "font-weight": 700}, text);
           t.style.stroke = "none"; t.style.paintOrder = "normal";
         };
         if(mode === "margin"){
           const txt = (margin >= 0 ? "+" : "") + margin;
-          drawChip(chipGeom(margin, txt), "var(--accent)", txt);
+          const g = chipGeom(margin, txt);
+          clearOf([g], [g.py]);
+          drawChip(g, "var(--accent)", txt);
         } else {
           const tF = String(fs), tO = String(os);
           const gF = chipGeom(fs, tF), gO = chipGeom(os, tO);
-          if(Math.abs(gF.top - gO.top) < chipH + 4){
+          const pair = gF.top <= gO.top ? [gF, gO] : [gO, gF];
+          if(pair[1].top - pair[0].top < chipH + 6){
             // Close game: stack the pair so the chips never overlap.
-            if(gF.top <= gO.top){ gO.top = gF.top + chipH + 4; if(gO.top > 276 - chipH - 2){ gO.top = 276 - chipH - 2; gF.top = gO.top - chipH - 4; } }
-            else { gF.top = gO.top + chipH + 4; if(gF.top > 276 - chipH - 2){ gF.top = 276 - chipH - 2; gO.top = gF.top - chipH - 4; } }
+            pair[1].top = pair[0].top + chipH + 6;
+            if(pair[1].top > 276 - chipH - 2){ pair[1].top = 276 - chipH - 2; pair[0].top = pair[1].top - chipH - 6; }
           }
+          clearOf([gF, gO], [gF.py, gO.py]);
           drawChip(gF, "var(--accent)", tF);
           drawChip(gO, "var(--accent2)", tO);
         }
