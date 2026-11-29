@@ -102,8 +102,8 @@
   text.gt-mark{paint-order:stroke;stroke:#2a2620;stroke-width:7px;stroke-linejoin:round}
   .mpara{margin:0 0 8px;line-height:1.5}
   .legend{font-size:12.5px;color:var(--muted);display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:4px}
-  #top3Chips{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 0;min-width:0;align-content:flex-start}
-  #top3Chips button.gt{font-size:11.5px;padding:3px 6px}
+  #top3Chips{display:flex;flex-wrap:wrap;gap:4px 7px;flex:1 1 0;min-width:0;align-content:flex-start}
+  #top3Chips button.gt{font-size:11.5px;padding:2px 6px}
   .sw{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
 </style>
 </head>
@@ -344,11 +344,14 @@ function renderFocus(){
     const lines = series.map(s=> s.points.map(p=> [scS.X(p[0]), scS.Y(p[1])]));
     const tools = chipTools(svg, scS, lines, 321, "sc-mark");
     svg.style.cursor = "crosshair";
+    let lastG = null; // tapping the same game again clears the tap info
     svg.addEventListener("pointerdown", ev=>{
       const rect = svg.getBoundingClientRect();
       const vx = (ev.clientX - rect.left) * (1060 / rect.width);
       const g = Math.max(scS.x0, Math.min(scS.x1, Math.round(scS.x0 + (vx - 48) / (1060 - 48 - 10) * (scS.x1 - scS.x0))));
       const mx = scS.X(g);
+      if(lastG === g){ svg.querySelectorAll(".sc-mark").forEach(m=> m.remove()); lastG = null; return; }
+      lastG = g;
       svg.querySelectorAll(".sc-mark").forEach(m=> m.remove());
       const ns = "http://www.w3.org/2000/svg";
       const line = document.createElementNS(ns, "line");
@@ -405,7 +408,7 @@ function renderLog(fg){
     // the focus team's number is red, the opponent's blue; the pill border
     // is green for a win, red for a loss.
     const fSpan = `<span class="sc-f">${g.pts}</span>`, oSpan = `<span class="sc-o">${g.allowed}</span>`;
-    const scoreHtml = g.venue==="A" ? `${oSpan}-${fSpan}` : `${fSpan}-${oSpan}`;
+    const scoreHtml = g.venue==="A" ? `${oSpan} - ${fSpan}` : `${fSpan} - ${oSpan}`;
     const scoreBtn = `<button class="gt gtb scorebtn ${w?'winb':'lossb'}" ${gtAttr} title="Open GameTracker">${scoreHtml}</button>`;
     return `<tr data-i="${i}"><td>${g.date.slice(5)}</td><td class="l">${prefix}${g.opp}${rkSuffix}${suffix}</td>` +
       `<td>${scoreBtn}</td>` +
@@ -616,6 +619,7 @@ function renderGT(d, el, focusName, focusHome){
     const svg = el.querySelector("svg");
     if(svg){
       svg.style.cursor = "crosshair";
+      let lastTapMin = null; // tapping the same moment again clears the tap info
       svg.addEventListener("pointerdown", ev=>{
         const rect = svg.getBoundingClientRect();
         const vx = (ev.clientX - rect.left) * (1060 / rect.width); // viewBox units
@@ -630,6 +634,8 @@ function renderGT(d, el, focusName, focusHome){
         // invented an overtime the game never played.
         const gameEnd = 40 + 5 * Math.max(0, d.periods - 2);
         const labelMin = lp ? (lp.t / 60) : Math.min(min, gameEnd);
+        if(lastTapMin === labelMin){ svg.querySelectorAll(".gt-mark").forEach(m=> m.remove()); lastTapMin = null; return; }
+        lastTapMin = labelMin;
         svg.querySelectorAll(".gt-mark").forEach(m=> m.remove());
         const NS = "http://www.w3.org/2000/svg";
         const mk = (tag, attrs, text)=>{
