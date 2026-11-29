@@ -553,7 +553,11 @@ function chipTools(svg, sc, lines, plotBottom, markClass){
     r.setAttribute("class", markClass);
     svg.appendChild(r);
     const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", g.x0 + g.chipW / 2); t.setAttribute("y", g.top + 24);
+    // Baseline at top+25.5: pixel measurement of Jeff's screenshots put
+    // the digit ink 0.4 units high of center at +24, and digit-only text
+    // reads as centered slightly below geometric center, so the ink now
+    // sits ~1 unit low on purpose (Jeff, Nov 28).
+    t.setAttribute("x", g.x0 + g.chipW / 2); t.setAttribute("y", g.top + 25.5);
     t.setAttribute("text-anchor", "middle");
     // Inline styles, not attributes: the "svg text" stylesheet rule
     // overrides presentation attributes (the gray-labels bug, Nov 28).
