@@ -369,7 +369,7 @@ function renderFocus(){
         c.setAttribute("fill", s.color); c.setAttribute("stroke", "#16140f"); c.setAttribute("stroke-width", "1.5");
         c.setAttribute("class", "sc-mark");
         svg.appendChild(c);
-        drawnRects.push(tools.drawChip(tools.placeChip(mx, p[1], fmt(p[1]), drawnRects), s.color, fmt(p[1]), !!s.dash));
+        drawnRects.push(tools.drawChip(tools.placeChip(mx, p[1], fmt(p[1]), drawnRects), s.color, fmt(p[1]), !!s.dash, p[1]));
       });
       const gm = fg[g-1];
       const label = gm ? `Game ${g} · ${gm.venue==="A" ? "@ " : "vs "}${gm.opp}` : `Game ${g}`;
@@ -529,21 +529,31 @@ function chipTools(svg, sc, lines, plotBottom, markClass){
         for(const line of lines)
           for(let i = 0; i < line.length - 1; i++)
             if(segHitsRect(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1], r)) hits++;
-        let overlaps = 0;
-        for(const a of avoidRects)
+        let overlaps = 0, inversions = 0, eqPull = 0;
+        const cy = top + chipH / 2;
+        for(const a of avoidRects){
           if(r.x0 < a.x1 + 4 && r.x1 > a.x0 - 4 && r.y0 < a.y1 + 4 && r.y1 > a.y0 - 4) overlaps++;
+          // Value order is preserved on screen (Jeff's rule, Nov 28): a
+          // smaller number never sits higher than an adjacent larger
+          // one, and equal numbers pull to the same height.
+          if(a.value !== undefined){
+            if(value < a.value && cy < a.cy) inversions++;
+            else if(value > a.value && cy > a.cy) inversions++;
+            else if(value === a.value) eqPull += Math.abs(cy - a.cy);
+          }
+        }
         // Line crossings dominate, chip overlaps nearly as much; among
         // equally clear spots the one CLOSEST to the point wins, so a
         // chip hugs its dot instead of drifting to a far clear corner
         // (Jeff's 100.5 chip, Nov 28).
         const dist = Math.hypot(x0 + chipW / 2 - x, top + chipH / 2 - py);
-        const score = hits * 1000 + overlaps * 100000 + dist;
+        const score = hits * 1000 + overlaps * 100000 + inversions * 10000 + eqPull * 100 + dist;
         if(!best || score < best.score) best = { score, x0, top, chipW };
       }
     }
     return best;
   }
-  function drawChip(g, color, text, dashed){
+  function drawChip(g, color, text, dashed, value){
     const r = document.createElementNS(NS, "rect");
     r.setAttribute("x", g.x0); r.setAttribute("y", g.top);
     r.setAttribute("width", g.chipW); r.setAttribute("height", chipH);
@@ -566,7 +576,7 @@ function chipTools(svg, sc, lines, plotBottom, markClass){
     t.textContent = text;
     t.setAttribute("class", markClass);
     svg.appendChild(t);
-    return { x0: g.x0, y0: g.top, x1: g.x0 + g.chipW, y1: g.top + chipH };
+    return { x0: g.x0, y0: g.top, x1: g.x0 + g.chipW, y1: g.top + chipH, value, cy: g.top + chipH / 2 };
   }
   return { placeChip, drawChip };
 }
@@ -671,10 +681,10 @@ function renderGT(d, el, focusName, focusHome){
         const drawnRects = [];
         if(mode === "margin"){
           const txt = (margin >= 0 ? "+" : "") + margin;
-          drawnRects.push(tools.drawChip(tools.placeChip(x, margin, txt, drawnRects), "var(--accent)", txt));
+          drawnRects.push(tools.drawChip(tools.placeChip(x, margin, txt, drawnRects), "var(--accent)", txt, false, margin));
         } else {
-          drawnRects.push(tools.drawChip(tools.placeChip(x, fs, String(fs), drawnRects), "var(--accent)", String(fs)));
-          drawnRects.push(tools.drawChip(tools.placeChip(x, os, String(os), drawnRects), "var(--accent2)", String(os)));
+          drawnRects.push(tools.drawChip(tools.placeChip(x, fs, String(fs), drawnRects), "var(--accent)", String(fs), false, fs));
+          drawnRects.push(tools.drawChip(tools.placeChip(x, os, String(os), drawnRects), "var(--accent2)", String(os), false, os));
         }
         // Clock under the axis at the marker, clamped so it never clips.
         const cx = Math.min(Math.max(x, 48 + 52), 1060 - 10 - 52);
