@@ -30,6 +30,24 @@ def git(*args, inp: bytes | None = None) -> str:
     return r.stdout.decode().strip()
 
 
+def push(remote: str, commit: str) -> None:
+    """Push the raw-cache commit, retrying once. The push failed
+    transiently in service (exit 128, Nov 29 and Dec 1, 2026) while the
+    identical manual push succeeded moments later, and git()'s captured
+    stderr never reached the log, so a failed attempt prints git's own
+    error here before the retry and before giving up."""
+    refspec = f"{commit}:refs/heads/{rawcache.BRANCH}"
+    err = ""
+    for attempt in (1, 2):
+        r = subprocess.run(["git", "-C", str(config.ROOT), "push", "-q", remote, refspec],
+                           capture_output=True)
+        if r.returncode == 0:
+            return
+        err = r.stderr.decode(errors="replace").strip()
+        print(f"push attempt {attempt} failed (exit {r.returncode}): {err}", file=sys.stderr)
+    raise SystemExit(f"push to {remote}/{rawcache.BRANCH} failed after 2 attempts: {err}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, default=config.current_season())
@@ -62,7 +80,7 @@ def main():
     if a.dry_run:
         print(f"dry run: built {commit}, not pushed")
         return
-    git("push", "-q", a.remote, f"{commit}:refs/heads/{rawcache.BRANCH}")
+    push(a.remote, commit)
     print(f"pushed {commit[:12]} to {a.remote}/{rawcache.BRANCH}")
 
 
