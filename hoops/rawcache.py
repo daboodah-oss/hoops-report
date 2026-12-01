@@ -8,7 +8,8 @@ from that branch (scripts/seed_raw_cache.py) before the pipeline runs.
 
 Seeding sets each file's mtime to the time the collector actually fetched it, so
 ingest.fetch's normal freshness rule decides: a copy younger than CACHE_MAX_AGE_H is used,
-an older one triggers a direct fetch (which fails loudly while the block holds).  Bytes are
+an older one triggers a direct fetch; if that fetch fails, the stale copy is used with a
+warning and its real fetch time stays visible in the published provenance.  Bytes are
 verified against the manifest's sha256, so the pipeline reads exactly what Torvik served.
 """
 import hashlib

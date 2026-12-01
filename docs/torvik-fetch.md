@@ -1,6 +1,6 @@
 # Torvik fetch on GitHub Actions: collector + raw-cache design
 
-Status: built 2026-11-28 in answer to `docs/torvik-fetch-fix-brief.md`.  Fetch layer only; the engine, parser, gates and data layout are unchanged.
+Status: built 2026-11-28 in answer to `docs/torvik-fetch-fix-brief.md`.  Fetch layer only; the engine, parser, gates and data layout are unchanged.  Extended 2026-12-01:  the daily pipeline also runs on the collector VM (see "VM runner" below), and a failed re-fetch now falls back to the cached copy with a warning instead of failing the run.
 
 ## Why
 
@@ -10,7 +10,7 @@ Torvik returns 403 to GitHub Actions egress IPs.  The same URLs return 200 from 
 
 1. **Collector** (`scripts/collect_torvik.py`) runs on a network Torvik accepts, from a clone of this repo with push access.  It downloads the current season's three files through `hoops.ingest.fetch` (20 h cache, 3 s polite delay, `config.USER_AGENT`), writes `manifest.json` (season, URL, fetch time, bytes, sha256 per file) and commits files + manifest to the **`raw-cache`** branch with git plumbing (the clone's working tree is untouched).  The branch tip holds only the latest files.
 2. **Seed step** (`scripts/seed_raw_cache.py`, workflow step before the pipeline) fetches `raw-cache`, verifies every sha256, writes the files into `data/raw/` and sets each file's mtime to its real fetch time.  Checksum mismatch fails the build.  Missing branch or wrong season: notice, no seeding.
-3. **Pipeline** runs unchanged.  `ingest.fetch` applies its normal rule: a copy younger than `CACHE_MAX_AGE_H` (20 h) is used; an older one triggers a direct fetch, which fails loudly while the block holds.  So stale data is never published silently.
+3. **Pipeline** runs unchanged.  `ingest.fetch` applies its normal rule: a copy younger than `CACHE_MAX_AGE_H` (20 h) is used; an older one triggers a direct fetch.  If the direct fetch fails (the Actions block, or any network failure), the stale copy is used with a printed warning instead of failing the run: a day-old build beats no build, the data gates still apply, and the copy's real fetch time is recorded in the published provenance (point 4), so staleness is never silent even though the build proceeds.
 4. **Freshness proof:** `data/<season>/meta.json` now carries `inputs`: per Torvik file, `fetched_utc`, `sha256`, and `via` (`collector` or `direct`).
 
 Where files live: `raw-cache` branch (tip only matters).  `data/raw/` stays gitignored.
@@ -29,6 +29,14 @@ Verified 2026-11-28 on the dev branch (not yet on `main`):
 - Run 46140587698 (`pr`, dev branch): data branch pushed, then `gh pr create` refused: **"GitHub Actions is not permitted to create or approve pull requests."**  The PR route needs the repo setting Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".  If the `main` ruleset also requires approvals or status checks, the bot PR waits on auto-merge (PRs opened by `GITHUB_TOKEN` do not trigger the `tests` workflow), so the ruleset should require 0 approvals and no status checks, or list GitHub Actions as a bypass actor (then the direct push simply succeeds).
 - Direct push to `main` under the Tier 1 ruleset is still unproven: it can only be tested by a run on `main` after merge.  With `auto`, the first such run logs either "direct push to main accepted" or "refused; using the PR route".
 
+## VM runner (added 2026-12-01)
+
+Why:  GitHub's scheduler is the weak link.  On 2026-11-29 the scheduled run fired about 8 hours late and on 2026-11-30 later still; both times the seed had passed the 20 h freshness limit, the fallback direct fetch hit the Torvik block, and hoops.daboodah.com stayed a day behind until a manual dispatch.  The collector VM is already awake and holding a fresh seed at 05:47 ET, so the pipeline now runs there too instead of depending on Actions timing.
+
+`scripts/run_pipeline_vm.sh` mirrors the workflow step for step in the collector's clone:  fast-forward main, drop leftover build output, `pytest`, seed from `raw-cache`, `run_pipeline.py`, then publish.  Publishing is `scripts/publish_data_vm.py`, a port of `commit_data.sh` to this VM:  same bot identity, same commit message, same auto route (direct push to main, else a `data/run-<date>-vm-<time>` branch plus a PR that it opens, merges and deletes).  The differences are transport only:  git pushes retry (the VM's egress proxy resets SSH connections), and the PR calls go through the GitHub API via the gh.py connector CLI (override its path with `HOOPS_GH_PY`).
+
+Schedule on the VM (host in ET):  collector 05:47, runner ~05:52.  The Actions schedule (06:17 ET) stays enabled as a fallback.  Interaction:  an Actions run that starts after the VM publish reads the new main, builds from the same seed, produces identical data, and its commit step reports "no data changes".  The only overlap hazard is an Actions run building from a pre-publish checkout while a VM data PR merges underneath it, which can fail that run's commit step; it cannot corrupt data, and the next run heals it.  Recommendation on file (2026-12-01):  keep the Actions schedule through a soak of about two weeks of clean VM runs, then decide whether to disable it.
+
 ## Running it cold
 
 Collector host (Budzilla's VM today; Jeff's NAS is the alternative), daily before the 06:17 ET workflow:
@@ -36,10 +44,13 @@ Collector host (Budzilla's VM today; Jeff's NAS is the alternative), daily befor
 ```bash
 git clone https://github.com/daboodah-oss/hoops-report && cd hoops-report
 pip install -r requirements.txt
-# crontab (host in ET): pull latest code, then collect
+# crontab (host in ET): pull latest code, then collect, then run the pipeline on the VM
 47 5 * * * cd ~/hoops-report && git pull -q --ff-only && python3 scripts/collect_torvik.py --label vm >> ~/collect_torvik.log 2>&1
+52 5 * * * cd ~/hoops-report && scripts/run_pipeline_vm.sh >> ~/run_pipeline_vm.log 2>&1
 ```
 
-Manual run on Actions: dispatch `daily-pipeline`.  Manual full local run (no Actions): `python scripts/run_pipeline.py` from any accepted network, as before.
+(On Budzilla's VM these are Muse cron jobs, `hoops-torvik-collector` and `hoops-pipeline-vm-runner`, owned by the college-basketball-analysis-site goal; the shell commands above are exactly what they run.)
 
-If the collector misses a day, the scheduled run fails at the Torvik fetch (stale copy, direct fetch 403).  Run the collector, then dispatch the workflow.
+Manual run on Actions: dispatch `daily-pipeline`.  Manual full local run (no Actions): `python scripts/run_pipeline.py` from any accepted network, as before.  Manual VM run with publish: `scripts/run_pipeline_vm.sh`.
+
+If the collector misses a day, the VM runner and the Actions run both proceed on the stale seed with a warning (see point 3 above):  the site shows day-old data whose provenance says so, rather than staying behind silently.  Run the collector, then re-run either path to refresh.

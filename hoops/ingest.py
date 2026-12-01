@@ -1,5 +1,13 @@
-"""Polite, cached downloads.  One file per (source, year); re-fetched at most once per CACHE_MAX_AGE_H."""
+"""Polite, cached downloads.  One file per (source, year); re-fetched at most once per CACHE_MAX_AGE_H.
+
+If a re-fetch fails and a cached copy exists, the cached copy is used with a loud
+warning instead of failing the run:  a stale input beats no build, the data gates
+still apply, and meta.json provenance records the copy's real fetch time, so the
+staleness is visible in the published data.  With no cached copy, the fetch error
+propagates and the run fails.
+"""
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -32,6 +40,7 @@ def fetch(url: str, name: str, refresh: bool = True) -> Path:
     """Download url to data/raw/name unless a fresh-enough copy exists.
 
     refresh=False uses any cached copy regardless of age (finished seasons never change).
+    A stale copy whose re-fetch fails is used with a warning (see the module docstring).
     """
     config.RAW.mkdir(parents=True, exist_ok=True)
     path = config.RAW / name
@@ -39,7 +48,16 @@ def fetch(url: str, name: str, refresh: bool = True) -> Path:
         age_h = (time.time() - path.stat().st_mtime) / 3600
         if not refresh or age_h < config.CACHE_MAX_AGE_H:
             return path
-    body = _get(url)
+        try:
+            body = _get(url)
+        except requests.RequestException as e:
+            print(f"WARNING: fetch of {name} failed ({e}); using the cached copy, "
+                  f"which is {age_h:.1f} h old (freshness limit {config.CACHE_MAX_AGE_H} h).  "
+                  "The build continues on stale input; its real fetch time is recorded "
+                  "in the published meta.json provenance.", file=sys.stderr)
+            return path
+    else:
+        body = _get(url)
     tmp = path.with_suffix(path.suffix + ".part")
     tmp.write_bytes(body)
     tmp.replace(path)
