@@ -86,5 +86,16 @@
    "home": 93,
    "away": 57
   }
+ },
+ {
+  "id": "401921873",
+  "date": "2026-12-01",
+  "name": "Rutgers Scarlet Knights at Indiana Hoosiers",
+  "final_score_matches": true,
+  "monotonic": true,
+  "score": {
+   "home": 77,
+   "away": 61
+  }
  }
 ]
