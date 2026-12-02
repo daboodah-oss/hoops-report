@@ -29,7 +29,7 @@
   section h2{margin:0 0 4px;font-size:17px;scroll-margin-top:80px}
   section .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;margin:12px 0}
-  .card{background:var(--surface2);border-radius:8px;padding:10px;text-align:center}
+  .card{background:var(--surface2);border:1.5px solid #6f675a;border-radius:8px;padding:10px;text-align:center}
   .card .v{font-size:21px;font-weight:700}
   .card .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
   .controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin-bottom:6px}
@@ -292,9 +292,9 @@ function confPill(conf){
 function renderFocus(){
   const t = teamRow(state.focus); if(!t) return;
   const fn = document.getElementById("focusName");
-  fn.textContent = `${t.team} — #${t.rank} nationally`;
+  fn.textContent = `${t.team} — #${t.rank} nationally · ${t.W}-${t.L}`;
   fn.style.color = "var(--accent)";
-  document.getElementById("focusMeta").textContent = `${t.conf} · ${t.W}-${t.L} · ratings through ${state.meta.last_game_date}` + pollSuffix(t.team);
+  document.getElementById("focusMeta").textContent = `${t.conf} · ratings through ${state.meta.last_game_date}` + pollSuffix(t.team);
   const cards = [
     ["AdjEM", sgn(t.AdjEM), "AdjEM"], ["Adj Offense", fmt(t.AdjOE), "AdjO"], ["Adj Defense", fmt(t.AdjDE), "AdjD"],
     ["Barthag", fmt(t.Barthag,3), "Barthag"], ["Pace", fmt(t.pace), "Pace"], ["Games", t.gp, ""]
@@ -306,7 +306,7 @@ function renderFocus(){
   document.getElementById("cmpBlock").style.display = cmp ? "block" : "none";
   if(cmp){
     const cn = document.getElementById("cmpName");
-    cn.textContent = `${cmp.team} — #${cmp.rank} nationally`;
+    cn.textContent = `${cmp.team} — #${cmp.rank} nationally · ${cmp.W}-${cmp.L}`;
     cn.style.color = "var(--accent2)"; // compare team matches its blue chart lines
     document.getElementById("cmpMeta").textContent = pollSuffix(cmp.team).replace(/^ · /, "");
     document.getElementById("cmpCards").innerHTML = [
