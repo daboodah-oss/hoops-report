@@ -1,15 +1,15 @@
 {
   "season": 2027,
-  "built_utc": "2026-12-01T22:24:21+00:00",
-  "games_d1": 1303,
+  "built_utc": "2026-12-02T06:31:00+00:00",
+  "games_d1": 1355,
   "teams": 365,
-  "last_game_date": "2026-11-30",
-  "league_avg": 108.2023,
-  "iterations": 27,
+  "last_game_date": "2026-12-01",
+  "league_avg": 108.2105,
+  "iterations": 28,
   "box_order_check": {
-    "rows": 2606,
+    "rows": 2710,
     "mismatches": 0,
-    "naive_reading_wrong": 1303
+    "naive_reading_wrong": 1355
   },
   "engine": {
     "hca": 3.0,
@@ -24,36 +24,36 @@
     "validation": "https://barttorvik.com/2027_team_results.csv"
   },
   "players": {
-    "rows": 4967,
+    "rows": 4988,
     "source": "https://barttorvik.com/getadvstats.php?year=2027&json=1",
     "check_center_team": {
       "team": "Indiana",
       "players": 16,
-      "player_pts_from_makes": 702.0,
-      "player_pts_from_ppg": 702.0,
-      "game_file_pts_d1": 702.0,
-      "game_file_games_d1": 8,
-      "player_max_gp": 8
+      "player_pts_from_makes": 779.0,
+      "player_pts_from_ppg": 779.0,
+      "game_file_pts_d1": 779.0,
+      "game_file_games_d1": 9,
+      "player_max_gp": 9
     }
   },
   "gametracker": {
-    "games": 8,
+    "games": 9,
     "unverified": []
   },
   "inputs": {
     "torvik_2027_gamestats.json": {
-      "fetched_utc": "2026-12-01T10:47:30+00:00",
-      "sha256": "8dd51756d66cc8254976c3ea39c224e70e380caca8b94ecb7a6371076d1ce794",
+      "fetched_utc": "2026-12-02T06:30:01+00:00",
+      "sha256": "1d03e8e873ed85208e2ce1c8606c2193ac2b9b6277f1c20e03178276a3738ac6",
       "via": "collector"
     },
     "torvik_2027_team_results.csv": {
-      "fetched_utc": "2026-12-01T10:47:33+00:00",
-      "sha256": "f88b875f12ea889ee6959ab16b4ff9857e48299b63a39791a1e562e8d35de56e",
+      "fetched_utc": "2026-12-02T06:30:05+00:00",
+      "sha256": "573b8d878fce59e77fec5583ac1c364ebb40d106b4dbdb4d4882ef25849ee9b2",
       "via": "collector"
     },
     "torvik_2027_players.json": {
-      "fetched_utc": "2026-12-01T10:47:38+00:00",
-      "sha256": "93d6f7abe1b7eda6faa3111195ce231a14f12999982ff20e379e20d04bced5c3",
+      "fetched_utc": "2026-12-02T06:30:10+00:00",
+      "sha256": "3d889e4b976e891b4670e60d62295f525e0f742df168febcb5413b6979a9b71d",
       "via": "collector"
     }
   }
