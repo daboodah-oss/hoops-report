@@ -6,9 +6,12 @@ access to origin, shortly before the daily workflow (06:17 ET):
 
     python scripts/collect_torvik.py                  # current season, label "external"
     python scripts/collect_torvik.py --label vm --dry-run
+    python scripts/collect_torvik.py --label vm --force   # ignore the 20 h cache (game night)
 
 Downloads go through hoops.ingest.fetch: same 20 h cache, 3 s polite delay and identifying
-user agent as the pipeline, one pull per file per day.  The branch is written with git
+user agent as the pipeline, one pull per file per day.  --force unlinks the three cached
+Torvik files first, so the fetch is fresh even inside the cache window (the game-night
+publisher needs tonight's box score, not this morning's snapshot).  The branch is written with git
 plumbing (hash-object / mktree / commit-tree), so the clone's working tree and current
 branch are untouched.  Each commit replaces the tree: the branch tip holds only the latest
 files plus manifest.json.
@@ -54,7 +57,13 @@ def main():
     ap.add_argument("--label", default="external", help="collector name recorded in the manifest")
     ap.add_argument("--remote", default="origin")
     ap.add_argument("--dry-run", action="store_true", help="fetch and build the commit, do not push")
+    ap.add_argument("--force", action="store_true",
+                    help="bypass the 20 h fetch cache: unlink the cached Torvik files and re-download")
     a = ap.parse_args()
+
+    if a.force:
+        for name in rawcache.torvik_files(a.season):
+            (config.RAW / name).unlink(missing_ok=True)
 
     paths = {name: ingest.fetch(url, name, refresh=True)
              for name, url in rawcache.torvik_files(a.season).items()}
