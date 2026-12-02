@@ -32,6 +32,8 @@
   .card{background:var(--surface2);border:1.5px solid #6f675a;border-radius:8px;padding:10px;text-align:center}
   .card .v{font-size:21px;font-weight:700}
   .card .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+  .card.raw{border-style:dashed}
+  .card.raw .v{color:var(--text)}
   .controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin-bottom:6px}
   .controls label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
   .controls label select,.controls label input{text-transform:none;letter-spacing:normal;font-weight:400;width:100%;box-sizing:border-box}
@@ -127,6 +129,8 @@
           <option value="AdjOE">Offense (AdjO)</option>
           <option value="AdjDE">Defense (AdjD)</option>
           <option value="pace">Pace</option>
+          <option value="rawFor">Avg Points</option>
+          <option value="rawAgst">Avg Allowed</option>
         </select>
       </div>
       <span id="top3Chips"></span>
@@ -289,6 +293,34 @@ function confPill(conf){
   return conf;
 }
 
+function rawAvgNum(name){
+  const gs = state.games.filter(g=>g.team===name);
+  if(!gs.length) return null;
+  const f = gs.reduce((s,g)=>s + (+g.pts),0)/gs.length;
+  const a = gs.reduce((s,g)=>s + (+g.allowed),0)/gs.length;
+  return [f, a];
+}
+function rawAvg(name){
+  const n = rawAvgNum(name);
+  return n ? [fmt(n[0]), fmt(n[1])] : ["—","—"];
+}
+let _rawMap = null;
+function rawMap(){
+  if(_rawMap) return _rawMap;
+  const sums = {};
+  for(const g of state.games){
+    const s = sums[g.team] || (sums[g.team] = [0,0,0]);
+    s[0] += +g.pts; s[1] += +g.allowed; s[2] += 1;
+  }
+  _rawMap = {};
+  for(const t in sums) _rawMap[t] = [sums[t][0]/sums[t][2], sums[t][1]/sums[t][2]];
+  return _rawMap;
+}
+function rawCards(ra){
+  return `<div class="card raw"><div class="v">${ra[0]}</div><div class="k">Avg Points</div></div>` +
+         `<div class="card raw"><div class="v">${ra[1]}</div><div class="k">Avg Allowed</div></div>`;
+}
+
 function renderFocus(){
   const t = teamRow(state.focus); if(!t) return;
   const fn = document.getElementById("focusName");
@@ -299,7 +331,7 @@ function renderFocus(){
     ["AdjEM", sgn(t.AdjEM), "AdjEM"], ["Adj Offense", fmt(t.AdjOE), "AdjO"], ["Adj Defense", fmt(t.AdjDE), "AdjD"],
     ["Barthag", fmt(t.Barthag,3), "Barthag"], ["Pace", fmt(t.pace), "Pace"], ["Games", t.gp, ""]
   ];
-  document.getElementById("focusCards").innerHTML = cards.map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("");
+  document.getElementById("focusCards").innerHTML = cards.map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvg(state.focus));
   wireCardClicks(document.getElementById("focusCards"), state.focus);
   // compare
   const cmp = state.cmp ? teamRow(state.cmp) : null;
@@ -312,7 +344,7 @@ function renderFocus(){
     document.getElementById("cmpCards").innerHTML = [
       ["AdjEM", sgn(cmp.AdjEM), "AdjEM"], ["Adj Offense", fmt(cmp.AdjOE), "AdjO"], ["Adj Defense", fmt(cmp.AdjDE), "AdjD"],
       ["Barthag", fmt(cmp.Barthag,3), "Barthag"], ["Pace", fmt(cmp.pace), "Pace"], ["Games", cmp.gp, ""]
-    ].map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent2)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("");
+    ].map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent2)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvg(state.cmp));
     wireCardClicks(document.getElementById("cmpCards"), state.cmp);
   }
   // season chart: per-game adj oe/de for focus (+ compare adj oe)
@@ -788,10 +820,13 @@ function wireCardClicks(container, team){
 
 function renderTop3(){
   const k = document.getElementById("top3Metric").value;
-  const asc = (k === "AdjDE"); // defense: lower is better
+  const rawIdx = k==="rawFor" ? 0 : k==="rawAgst" ? 1 : -1;
+  const asc = (k === "AdjDE" || k === "rawAgst"); // defense / allowed: lower is better
+  const rm = rawIdx >= 0 ? rawMap() : null;
+  const keyOf = r => rawIdx >= 0 ? (rm[r.team] ? rm[r.team][rawIdx] : (asc ? Infinity : -Infinity)) : r[k];
   const top = state.ratings.filter(r=>r.team!==state.focus)
-    .sort((a,b)=> asc ? a[k]-b[k] : b[k]-a[k]).slice(0,3);
-  const val = r => k==="AdjEM" ? sgn(r[k]) : fmt(r[k], k==="pace"?1:1);
+    .sort((a,b)=> asc ? keyOf(a)-keyOf(b) : keyOf(b)-keyOf(a)).slice(0,3);
+  const val = r => rawIdx >= 0 ? fmt(keyOf(r)) : k==="AdjEM" ? sgn(r[k]) : fmt(r[k], k==="pace"?1:1);
   document.getElementById("top3Chips").innerHTML = top.map((r,i)=>
     `<button class="gt cmpchip${r.team===state.cmp?" on":""}" data-team="${r.team}">#${i+1} ${r.team} · ${val(r)}</button>`).join("");
   document.querySelectorAll("#top3Chips button").forEach(b=> b.addEventListener("click", ()=>{
