@@ -31,8 +31,7 @@
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px;margin:10px 0}
   .card{background:var(--surface2);border:1.5px solid #6f675a;border-radius:8px;padding:7px 4px;text-align:center}
   .card .v{font-size:19px;font-weight:700}
-  .desc{display:none}
-  .desc.open{display:block}
+  .desc.collapsed{display:none}
   .desc-btn{background:none;border:1.5px solid #6f675a;color:#c9c0ab;border-radius:6px;font-size:11px;padding:2px 8px;margin-top:6px;cursor:pointer}
   .card .k{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
   .card.raw{border-style:dashed}
@@ -1023,16 +1022,39 @@ async function init(){
     ev.preventDefault(); ev.stopPropagation(); clearCompare();
   });
   loadPolls();
-  document.querySelectorAll("p.hint.desc").forEach(p=>{
-    const b = document.createElement("button");
-    b.className = "desc-btn"; b.textContent = "▸ Details"; b.setAttribute("aria-expanded", "false");
-    b.addEventListener("click", ()=>{
-      const open = p.classList.toggle("open");
-      b.textContent = open ? "▾ Details" : "▸ Details";
-      b.setAttribute("aria-expanded", String(open));
-    });
-    p.before(b);
-  });
+  // Template rule: a section description collapses behind a Details toggle
+  // only when it runs longer than three lines at the current screen width.
+  // Measured live on the device, so the same page adapts to any screen.
+  const setupDesc = p => {
+    if(p.dataset.touched) return;
+    const wasCollapsed = p.classList.contains("collapsed");
+    if(wasCollapsed) p.classList.remove("collapsed");
+    const cs = getComputedStyle(p);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45;
+    const lines = Math.round(p.scrollHeight / lh);
+    let b = p.previousElementSibling;
+    if(lines > 3){
+      if(!b || !b.classList.contains("desc-btn")){
+        b = document.createElement("button");
+        b.className = "desc-btn"; b.textContent = "▸ Details"; b.setAttribute("aria-expanded", "false");
+        b.addEventListener("click", ()=>{
+          p.dataset.touched = "1";
+          const open = !p.classList.toggle("collapsed");
+          b.textContent = open ? "▾ Details" : "▸ Details";
+          b.setAttribute("aria-expanded", String(open));
+        });
+        p.before(b);
+      }
+      p.classList.add("collapsed");
+    } else {
+      if(wasCollapsed) p.classList.remove("collapsed");
+      if(b && b.classList.contains("desc-btn")) b.remove();
+    }
+  };
+  const descParas = document.querySelectorAll("p.hint.desc");
+  descParas.forEach(setupDesc);
+  let descRsz;
+  addEventListener("resize", ()=>{ clearTimeout(descRsz); descRsz = setTimeout(()=>descParas.forEach(setupDesc), 200); });
   document.getElementById("top3Metric").addEventListener("change", renderTop3);
   document.getElementById("teamSearch").addEventListener("input", e=>{ state.query = e.target.value; renderRatings(); });
   document.querySelectorAll("#ratingsTable th").forEach(th=> th.addEventListener("click", ()=>{
