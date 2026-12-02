@@ -37,6 +37,24 @@ Why:  GitHub's scheduler is the weak link.  On 2026-11-29 the scheduled run fire
 
 Schedule on the VM (host in ET):  collector 05:47, runner ~05:52.  The Actions schedule (06:17 ET) stays enabled as a fallback.  Interaction:  an Actions run that starts after the VM publish reads the new main, builds from the same seed, produces identical data, and its commit step reports "no data changes".  The only overlap hazard is an Actions run building from a pre-publish checkout while a VM data PR merges underneath it, which can fail that run's commit step; it cannot corrupt data, and the next run heals it.  Recommendation on file (2026-12-01):  keep the Actions schedule through a soak of about two weeks of clean VM runs, then decide whether to disable it.
 
+## Game-night publisher (added 2026-12-02)
+
+Why:  the daily path publishes in the morning, so an evening Indiana game reaches the site hours after it ends.  Jeff asked for the IU data as soon as reasonably possible after a game; Torvik's posting of the box score is the only real wait, so the job keys off that.
+
+`scripts/game_night.py` runs on the collector VM, started daily at 11:47 ET by the Muse cron `hoops-game-night` (owned by the college-basketball-analysis-site goal).  Starting before tip lets one run cover any tip time that day.  Flow:
+
+1. Fetch Indiana's ESPN schedule fresh (team id 84; the cached copy is unlinked first, so a moved tip time is never read stale).  No Indiana game today (ET): print one line, exit 0.
+2. If the live site's `meta.json` already shows today's date as `last_game_date` (a manual dispatch or an early publish beat it), exit 0.
+3. Wait until tip + 2 h 05 min, then poll Torvik's gamestats file every 10 minutes with the pipeline's own polite fetch (`ingest._get`: 3 s delay, identifying user agent, retries) until it contains an Indiana game dated today.
+4. **Cutoff 2:00 AM ET:** exit 0 without publishing.  The 05:52 ET VM run remains the backstop, so a game Torvik posts late still lands in the morning.
+5. On detection: run the collector with `--force` (the three cached Torvik files are unlinked first, bypassing the 20 h cache, so the seed is tonight's data rather than the morning snapshot), then `scripts/run_pipeline_vm.sh` — the same publish path as the 05:52 ET run — then verify the live `meta.json` shows today's date, allowing a few minutes for Pages to serve it.
+
+Failure behavior:  any failed step (collector, pipeline, live verification, network) exits nonzero with the failing step named; the cron then messages Jeff in the IU Basketball chat with the failing step and the last log lines (`~/game_night.log`).  Exit 0 is always silent, whether the run published, found the game already published, hit the cutoff, or no-opped on a non-game day.  A game night can keep the run busy for hours (waiting plus polling); the cron's timeout is set for that.
+
+Why the pipeline cannot serve a stale cache after a forced collect:  the forced collector writes the fresh files into `data/raw/` itself and commits the same bytes to `raw-cache` with the manifest's `fetched_utc` set to the forced fetch time (minutes old).  The runner's seed step installs those bytes with that fetch time as mtime (a local copy is only kept when it is already newer, and nothing local is newer than a fetch that just happened), and `ingest.fetch` then reads a copy minutes old, far inside the 20 h freshness window.  Verified in the PR that added this section.
+
+Run it by hand any time:  `.venv/bin/python scripts/game_night.py` from the clone.  On a non-game day it exits in seconds; on a game night it runs the full wait, poll and publish.
+
 ## Running it cold
 
 Collector host (Budzilla's VM today; Jeff's NAS is the alternative), daily before the 06:17 ET workflow:
