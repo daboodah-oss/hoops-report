@@ -28,9 +28,12 @@
   .sec-head .hint{margin:3px 0 0;color:#c9c0ab}
   section h2{margin:0 0 4px;font-size:17px;scroll-margin-top:80px}
   section .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;margin:12px 0}
-  .card{background:var(--surface2);border:1.5px solid #6f675a;border-radius:8px;padding:10px;text-align:center}
-  .card .v{font-size:21px;font-weight:700}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:10px 0}
+  .card{background:var(--surface2);border:1.5px solid #6f675a;border-radius:8px;padding:7px 6px;text-align:center}
+  .card .v{font-size:19px;font-weight:700}
+  .desc{display:none}
+  .desc.open{display:block}
+  .desc-btn{background:none;border:1.5px solid #6f675a;color:#c9c0ab;border-radius:6px;font-size:11px;padding:2px 8px;margin-top:6px;cursor:pointer}
   .card .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
   .card.raw{border-style:dashed}
   .card.raw .v{color:var(--text)}
@@ -116,7 +119,7 @@
 </header>
 <main>
   <section id="focus">
-    <div class="sec-head"><h2>Team focus &amp; compare</h2><p class="hint">Pick a primary team, add a compare team, and read the season chart. Red is the primary team, blue is the compare team, everywhere on this page.</p></div>
+    <div class="sec-head"><h2>Team focus &amp; compare</h2><p class="hint desc">Pick a primary team, add a compare team, and read the season chart. Red is the primary team, blue is the compare team, everywhere on this page.</p></div>
     <div class="controls">
       <label class="wide">Team <span class="combo"><input id="teamPick" type="text" autocomplete="off" placeholder="Search teams…"><span class="combo-list" id="teamList" hidden></span></span></label>
       <label class="wide">Compare <span class="combo"><input id="cmpPick" type="text" autocomplete="off" placeholder="None"><button type="button" id="cmpClear" class="combo-x" title="Clear compare" hidden>✕</button><span class="combo-list" id="cmpList" hidden></span></span></label>
@@ -153,7 +156,7 @@
 
   <section id="gamelog">
     <div class="sec-head"><h2>Game log</h2>
-    <p class="hint">Adjusted offense / defense for the game (points per 100 possessions, opponent and venue adjusted). Tap a row to load that opponent as the compare team. Tap the score to open its GameTracker scoring chart (Indiana's are stored; other teams' load live from ESPN when opened). In the score, the home team is listed first, your team's score is red and the opponent's blue, and the pill's border is green for a win, red for a loss. "@" means an away game and "(N)" a neutral site. A # after a team's name is its current AP ranking.</p></div>
+    <p class="hint desc">Adjusted offense / defense for the game (points per 100 possessions, opponent and venue adjusted). Tap a row to load that opponent as the compare team. Tap the score to open its GameTracker scoring chart (Indiana's are stored; other teams' load live from ESPN when opened). In the score, the home team is listed first, your team's score is red and the opponent's blue, and the pill's border is green for a win, red for a loss. "@" means an away game and "(N)" a neutral site. A # after a team's name is its current AP ranking.</p></div>
     <div class="scroll stickybox"><table id="logTable">
       <thead><tr><th>Date</th><th class="l">Opponent</th><th>Score</th><th>AdjO</th><th>AdjD</th></tr></thead>
       <tbody></tbody>
@@ -162,7 +165,7 @@
 
   <section id="players">
     <div class="sec-head"><h2 id="playersTitle">Players</h2>
-    <p class="hint">Season stats for the focus team. Tap a column heading to sort by it; tap again to flip the order.</p></div>
+    <p class="hint desc">Season stats for the focus team. Tap a column heading to sort by it; tap again to flip the order.</p></div>
     <div class="scroll"><table id="playerTable">
       <thead><tr><th data-k="player">Player</th><th data-k="class">Class</th><th data-k="mpg">MPG</th><th data-k="pts_pg">PTS</th><th data-k="reb_pg">REB</th><th data-k="ast_pg">AST</th><th data-k="efg">eFG%</th><th data-k="ts">TS%</th><th data-k="usg">USG%</th><th data-k="ortg">ORtg</th></tr></thead>
       <tbody></tbody>
@@ -171,7 +174,7 @@
 
   <section id="ratings">
     <div class="sec-head"><h2>All teams</h2>
-    <p class="hint">Our ratings for every Division I team, computed from game results the same way as the public systems: possessions from the box score, opponent and venue adjustment, flat prior from last season that fades by game 27. Click a column to sort; click a team to make it the focus.</p></div>
+    <p class="hint desc">Our ratings for every Division I team, computed from game results the same way as the public systems: possessions from the box score, opponent and venue adjustment, flat prior from last season that fades by game 27. Click a column to sort; click a team to make it the focus.</p></div>
     <p class="hint" id="pollNote" style="margin:0 0 8px">Polls loading…</p>
     <div class="controls"><input type="search" id="teamSearch" placeholder="Search teams or conferences…"></div>
     <div class="scroll stickybox"><table id="ratingsTable">
@@ -187,7 +190,7 @@
 
   <section id="deeper">
     <div class="sec-head"><h2>Go deeper</h2>
-    <p class="hint">The established ratings and analysis sites. Ours is built to sit alongside them, not replace them.</p></div>
+    <p class="hint desc">The established ratings and analysis sites. Ours is built to sit alongside them, not replace them.</p></div>
     <div class="links">
       <a href="https://kenpom.com" target="_blank" rel="noopener">KenPom</a>
       <a href="https://barttorvik.com" target="_blank" rel="noopener">Bart Torvik</a>
@@ -251,6 +254,7 @@ function parseCSV(text){
 }
 const fmt = (x,d=1)=> (typeof x === "number") ? x.toFixed(d) : x;
 const sgn = x => (x>0?"+":"") + fmt(x,1);
+const fmtDate = iso => { if(!iso) return ""; const p = String(iso).split("-"); return p.length===3 ? `${+p[1]}/${+p[2]}/${p[0].slice(2)}` : iso; };
 
 function lineChart(series, opts){
   // series: [{label,color,points:[[x,y],...]}]; returns svg string
@@ -326,7 +330,7 @@ function renderFocus(){
   const fn = document.getElementById("focusName");
   fn.textContent = `${t.team} (${t.W}-${t.L}) — #${t.rank} nationally`;
   fn.style.color = "var(--accent)";
-  document.getElementById("focusMeta").textContent = `${t.conf} · ratings through ${state.meta.last_game_date}` + pollSuffix(t.team);
+  document.getElementById("focusMeta").textContent = `${t.conf} · ratings through ${fmtDate(state.meta.last_game_date)}` + pollSuffix(t.team);
   const cards = [
     ["AdjEM", sgn(t.AdjEM), "AdjEM"], ["Adj Offense", fmt(t.AdjOE), "AdjO"], ["Adj Defense", fmt(t.AdjDE), "AdjD"],
     ["Barthag", fmt(t.Barthag,3), "Barthag"], ["Pace", fmt(t.pace), "Pace"], ["Games", t.gp, ""]
@@ -442,7 +446,7 @@ function renderLog(fg){
     const fSpan = `<span class="sc-f">${g.pts}</span>`, oSpan = `<span class="sc-o">${g.allowed}</span>`;
     const scoreHtml = g.venue==="A" ? `${oSpan} - ${fSpan}` : `${fSpan} - ${oSpan}`;
     const scoreBtn = `<button class="gt gtb scorebtn ${w?'winb':'lossb'}" ${gtAttr} title="Open GameTracker">${scoreHtml}</button>`;
-    return `<tr data-i="${i}"><td>${g.date.slice(5)}</td><td class="l">${prefix}${g.opp}${rkSuffix}${suffix}</td>` +
+    return `<tr data-i="${i}"><td>${fmtDate(g.date)}</td><td class="l">${prefix}${g.opp}${rkSuffix}${suffix}</td>` +
       `<td>${scoreBtn}</td>` +
       `<td>${fmt(g.adj_oe)}</td><td>${fmt(g.adj_de)}</td></tr>` +
       `<tr class="gt-row" id="gtrow-${i}" style="display:none"><td colspan="5"><div id="gtchart-${i}"></div></td></tr>`;
@@ -994,7 +998,7 @@ async function init(){
   state.meta = meta;
   gtIdx.forEach(g=> state.gtIndex[g.id]=g);
   document.getElementById("updated").textContent =
-    `Ratings through ${meta.last_game_date} · ${meta.teams} teams · ${meta.games_d1} games · updated ${meta.built_utc.slice(0,10)}`;
+    `Ratings through ${fmtDate(meta.last_game_date)} · ${meta.teams} teams · ${meta.games_d1} games · updated ${fmtDate(meta.built_utc.slice(0,10))}`;
   document.getElementById("lgAvg").textContent = Math.round(meta.league_avg);
   const modal = document.getElementById("metricsModal");
   document.getElementById("metricsBtn").addEventListener("click", ()=> openMetrics(""));
@@ -1019,6 +1023,16 @@ async function init(){
     ev.preventDefault(); ev.stopPropagation(); clearCompare();
   });
   loadPolls();
+  document.querySelectorAll("p.hint.desc").forEach(p=>{
+    const b = document.createElement("button");
+    b.className = "desc-btn"; b.textContent = "▸ Details"; b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", ()=>{
+      const open = p.classList.toggle("open");
+      b.textContent = open ? "▾ Details" : "▸ Details";
+      b.setAttribute("aria-expanded", String(open));
+    });
+    p.before(b);
+  });
   document.getElementById("top3Metric").addEventListener("change", renderTop3);
   document.getElementById("teamSearch").addEventListener("input", e=>{ state.query = e.target.value; renderRatings(); });
   document.querySelectorAll("#ratingsTable th").forEach(th=> th.addEventListener("click", ()=>{
