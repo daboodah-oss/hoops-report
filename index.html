@@ -279,7 +279,7 @@ function lineChart(series, opts){
   if(opts.x1 !== undefined) x1 = opts.x1;
   if(opts.y0 !== undefined) y0 = opts.y0; if(opts.y1 !== undefined) y1 = opts.y1;
   if(opts.zeroLine){ y0 = Math.min(y0,0); y1 = Math.max(y1,0); }
-  const pad = (y1-y0)*0.08 || 1; y0 -= pad; y1 += pad;
+  const pad = opts.noPad ? 0 : ((y1-y0)*0.08 || 1); y0 -= pad; y1 += pad;
   if(x1===x0) x1 = x0+1;
   const X = v => P.l + (v-x0)/(x1-x0)*(W-P.l-P.r);
   const Y = v => P.t + (y1-v)/(y1-y0)*(H-P.t-P.b);
@@ -552,6 +552,8 @@ async function loadGT(id, el){
     const d = { periods: raw.periods, focusHome,
       homeName: raw.teams.home.name, awayName: raw.teams.away.name,
       homeScore: raw.teams.home.score, awayScore: raw.teams.away.score,
+      homeId: raw.teams.home.id, awayId: raw.teams.away.id,
+      attempts: (raw.attempts || []).map(a=>({ t: a.t, team: a.team_id, made: a.made })),
       plays: raw.scoring_plays.map(p=>({ t: p.t, home: p.home, away: p.away })) };
     renderGT(d, el, state.focus, focusHome);
   }catch(e){ el.innerHTML = "<p class='hint'>GameTracker data unavailable for this game.</p>"; }
@@ -581,21 +583,29 @@ async function fetchLiveTracker(g){
     const awayComp = pick.comps.find(cp => cp.homeAway === "away");
     const sum = await (await fetch(`${ESPN_API}/summary?event=${pick.e.id}`)).json();
     const plays = [];
+    const attempts = [];
     let periods = 2;
     for(const p of (sum.plays||[])){
       const per = p.period?.number || 1;
       periods = Math.max(periods, per);
-      if(!p.scoringPlay) continue;
       const lenS = per <= 2 ? 1200 : 300;
       const base = per <= 2 ? (per-1)*1200 : 2400 + (per-3)*300;
       const parts = (p.clock?.displayValue || "0:00").split(":").map(Number);
       const remain = (parts[0]||0)*60 + (parts[1]||0);
-      plays.push({ t: base + (lenS - remain), home: p.homeScore || 0, away: p.awayScore || 0 });
+      const t = base + (lenS - remain);
+      // Field-goal attempts, same rule as the pipeline: a shooting play
+      // worth 2 or 3 points (free throws are worth 1 and stay out), and
+      // the scoring flag is the make/miss signal.
+      if(p.shootingPlay && (p.pointsAttempted === 2 || p.pointsAttempted === 3))
+        attempts.push({ t, team: p.team?.id, made: !!p.scoringPlay });
+      if(!p.scoringPlay) continue;
+      plays.push({ t, home: p.homeScore || 0, away: p.awayScore || 0 });
     }
     if(!plays.length) return null;
     return { periods, focusHome: focusComp.homeAway === "home",
       homeName: homeComp.team.shortDisplayName, awayName: awayComp.team.shortDisplayName,
-      homeScore: parseInt(homeComp.score,10), awayScore: parseInt(awayComp.score,10), plays };
+      homeScore: parseInt(homeComp.score,10), awayScore: parseInt(awayComp.score,10),
+      homeId: homeComp.team.id, awayId: awayComp.team.id, attempts, plays };
   }catch(err){ return null; }
 }
 
@@ -706,6 +716,27 @@ function renderGT(d, el, focusName, focusHome){
     [elapsedMin(p), focusHome ? p.home : p.away]));
   const oppPts = [[0,0]].concat(d.plays.map(p=>
     [elapsedMin(p), focusHome ? p.away : p.home]));
+  // Running FG% per team from the shot attempts: stored games carry them
+  // from the pipeline, live games extract them from the same ESPN summary.
+  // No seed point: FG% is undefined until a team's first attempt.
+  const attempts = (d.attempts || []).slice().sort((a,b)=> a.t - b.t);
+  const fgPts = (id)=>{
+    let m = 0, a = 0; const pts = [];
+    for(const at of attempts){
+      if(String(at.team) !== String(id)) continue;
+      a++; if(at.made) m++;
+      pts.push([at.t / 60, 100 * m / a]);
+    }
+    return pts;
+  };
+  const focusFG = fgPts(focusHome ? d.homeId : d.awayId);
+  const oppFG = fgPts(focusHome ? d.awayId : d.homeId);
+  const hasFG = attempts.length > 0;
+  const fgAt = (id, sec)=>{
+    let m = 0, a = 0;
+    for(const at of attempts){ if(at.t > sec) break; if(String(at.team) === String(id)){ a++; if(at.made) m++; } }
+    return a ? 100 * m / a : null;
+  };
   const caption = `${d.awayName} at ${d.homeName} — final ${d.homeScore}-${d.awayScore} (home first).`;
   function clockText(min){
     // elapsed game minutes -> period + clock remaining, e.g. "2nd half, 7:23 left"
@@ -719,11 +750,18 @@ function renderGT(d, el, focusName, focusHome){
   function draw(mode){
     let html = `<p class="hint" style="margin-bottom:4px">${caption}</p>` +
       `<div style="padding-left:4.53%"><button class="gt gtb${mode==="margin"?" on":""}" data-m="margin">Margin</button> ` +
-      `<button class="gt gtb${mode==="points"?" on":""}" data-m="points">Points</button></div>`;
+      `<button class="gt gtb${mode==="points"?" on":""}" data-m="points">Points</button>` +
+      (hasFG ? ` <button class="gt gtb${mode==="fg"?" on":""}" data-m="fg">FG%</button>` : "") + `</div>`;
     const sc = {};
     if(mode === "margin"){
       html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:300, zeroLine:true, zeroFill:true, vlines, x1:xEnd, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusName} margin (points, by game minute)</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName} leading</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
+    } else if(mode === "fg"){
+      html += lineChart([
+        {label: focusPtsName + " FG%", color:"var(--accent)", points: focusFG},
+        {label: oppName + " FG%", color:"var(--accent2)", points: oppFG}
+      ], {h:300, vlines, x1:xEnd, y0:0, y1:100, noPad:true, scaleOut: sc}) +
+        `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusPtsName} FG% (running)</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName} FG% (running)</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     } else {
       html += lineChart([
         {label: focusPtsName, color:"var(--accent)", points: focusPts},
@@ -783,12 +821,17 @@ function renderGT(d, el, focusName, focusHome){
         // Chips are placed by the shared chipTools scorer against the
         // actual line geometry around the tap.
         const pxLine = pts => pts.map(p => [sc.X(p[0]), sc.Y(p[1])]);
-        const lines = mode === "margin" ? [pxLine(marginPts)] : [pxLine(focusPts), pxLine(oppPts)];
+        const lines = mode === "margin" ? [pxLine(marginPts)] : mode === "fg" ? [pxLine(focusFG), pxLine(oppFG)] : [pxLine(focusPts), pxLine(oppPts)];
         const tools = chipTools(svg, sc, lines, 276, "gt-mark");
         const drawnRects = [];
         if(mode === "margin"){
           const txt = (margin >= 0 ? "+" : "") + margin;
           drawnRects.push(tools.drawChip(tools.placeChip(x, margin, txt, drawnRects), "var(--accent)", txt, false, margin));
+        } else if(mode === "fg"){
+          const ffg = fgAt(focusHome ? d.homeId : d.awayId, labelMin * 60);
+          const ofg = fgAt(focusHome ? d.awayId : d.homeId, labelMin * 60);
+          if(ffg !== null){ const t2 = ffg.toFixed(1) + "%"; drawnRects.push(tools.drawChip(tools.placeChip(x, ffg, t2, drawnRects), "var(--accent)", t2, false, ffg)); }
+          if(ofg !== null){ const t2 = ofg.toFixed(1) + "%"; drawnRects.push(tools.drawChip(tools.placeChip(x, ofg, t2, drawnRects), "var(--accent2)", t2, false, ofg)); }
         } else {
           drawnRects.push(tools.drawChip(tools.placeChip(x, fs, String(fs), drawnRects), "var(--accent)", String(fs), false, fs));
           drawnRects.push(tools.drawChip(tools.placeChip(x, os, String(os), drawnRects), "var(--accent2)", String(os), false, os));
