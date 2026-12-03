@@ -167,6 +167,15 @@
     </table></div>
   </section>
 
+  <section id="upcoming">
+    <div class="sec-head"><h2>Upcoming opponents</h2>
+    <p class="hint desc">The next five teams on the focus team's schedule, from ESPN.  Each spot plots that opponent's current season numbers:  adjusted offense and defense, or in Points mode their average points scored and allowed.  Once a game is played it moves to the game log with the actual numbers.</p></div>
+    <p class="hint" id="upNote" style="margin:2px 0 8px">Loading schedule from ESPN...</p>
+    <div id="upChart"></div>
+    <div class="legend" id="upLegend" style="margin:6px 0 2px"></div>
+    <div id="upList"></div>
+  </section>
+
   <section id="players">
     <div class="sec-head"><h2 id="playersTitle">Players</h2>
     <p class="hint desc">Season stats for the focus team. Tap a column heading to sort by it; tap again to flip the order.</p></div>
@@ -244,7 +253,7 @@
 <script>
 "use strict";
 const DATA = "data/2027/";
-const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", chartMode: "eff", sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, query: "" };
+const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", chartMode: "eff", upcoming: null, sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, query: "" };
 
 function parseCSV(text){
   const lines = text.trim().split(/\r?\n/);
@@ -432,6 +441,8 @@ function renderFocus(){
       svg.appendChild(t);
     });
   })();
+  renderUpcoming();
+  if((!state.upcoming || state.upcoming.team !== state.focus) && !upLoading) loadUpcoming();
   renderLog(fg);
   renderPlayers();
   renderTop3();
@@ -904,6 +915,154 @@ function renderRatings(){
   document.querySelectorAll("#ratingsTable tbody tr").forEach(tr=>
     tr.addEventListener("click", ()=> askSwitchPrimary(tr.dataset.team)));
   syncSortArrows("ratingsTable", state.sortK, state.sortDir);
+}
+
+// Upcoming opponents: the focus team's next five games, live from ESPN's
+// schedule (same open API as the polls). Each opponent is plotted at its
+// CURRENT season numbers: AdjO/AdjD, or in Points mode its average points
+// scored and allowed. Played games move to the game log with actuals.
+const fmtTs = ts => { const d = new Date(ts); return `${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}`; };
+function espnResolve(loc){
+  if(!loc) return null;
+  const names = new Set(state.ratings.map(r=> r.team));
+  if(names.has(loc)) return loc;
+  if(POLL_ALIAS[loc] && names.has(POLL_ALIAS[loc])) return POLL_ALIAS[loc];
+  const st = loc.replace(/ State$/, " St."); // our file shortens "State" to "St."
+  if(names.has(st)) return st;
+  const byNorm = {};
+  state.ratings.forEach(r=> byNorm[normName(r.team)] = r.team);
+  return byNorm[normName(loc)] || null;
+}
+let espnIdCache = null;
+async function espnTeamId(ourName){
+  if(!espnIdCache){
+    const d = await (await fetch(ESPN_API + "/teams?limit=400")).json();
+    espnIdCache = new Map();
+    for(const t of (d.sports?.[0]?.leagues?.[0]?.teams || [])){
+      const ours = espnResolve(t.team?.location || "");
+      if(ours && t.team?.id) espnIdCache.set(ours, String(t.team.id));
+    }
+  }
+  return espnIdCache.get(ourName) || null;
+}
+let upLoading = false;
+async function loadUpcoming(){
+  const team = state.focus;
+  upLoading = true;
+  try{
+    const id = await espnTeamId(team);
+    if(!id) throw new Error("no ESPN id for " + team);
+    const d = await (await fetch(`${ESPN_API}/teams/${id}/schedule`)).json();
+    const today = new Date(); today.setHours(0,0,0,0);
+    const games = [];
+    for(const ev of (d.events || [])){
+      const comp = ev.competitions?.[0];
+      if(!comp || comp.status?.type?.state !== "pre") continue;
+      const dt = new Date(ev.date);
+      if(isNaN(dt) || dt < today) continue;
+      const comps = comp.competitors || [];
+      const mine = comps.find(c=> espnResolve(c.team?.location || "") === team);
+      const oppC = comps.find(c=> c !== mine);
+      if(!mine || !oppC) continue;
+      const opp = espnResolve(oppC.team?.location || "");
+      if(!opp || !teamRow(opp)) continue;
+      games.push({ ts: dt.getTime(), opp, venue: comp.neutralSite ? "N" : (mine.homeAway === "away" ? "A" : "H") });
+      if(games.length >= 5) break;
+    }
+    games.sort((a,b)=> a.ts - b.ts);
+    state.upcoming = { team, games };
+  }catch(e){
+    state.upcoming = { team, games: [] };
+  }
+  upLoading = false;
+  if(state.focus === team) renderUpcoming();
+}
+function renderUpcoming(){
+  const note = document.getElementById("upNote");
+  if(!note) return;
+  const chartEl = document.getElementById("upChart");
+  const legend = document.getElementById("upLegend");
+  const list = document.getElementById("upList");
+  const up = state.upcoming;
+  if(!up || up.team !== state.focus){
+    note.textContent = "Loading schedule from ESPN...";
+    chartEl.innerHTML = ""; legend.textContent = ""; list.innerHTML = "";
+    return;
+  }
+  if(!up.games.length){
+    note.textContent = "Upcoming schedule unavailable right now.";
+    chartEl.innerHTML = ""; legend.textContent = ""; list.innerHTML = "";
+    return;
+  }
+  note.textContent = `Next ${up.games.length} for ${state.focus} · schedule via ESPN · each spot is that opponent's current season numbers`;
+  const ptsMode = state.chartMode === "pts";
+  const val = g => {
+    if(ptsMode){ const a = rawAvgNum(g.opp); return a ? [a[0], a[1]] : null; }
+    const r = teamRow(g.opp); return r ? [r.AdjOE, r.AdjDE] : null;
+  };
+  const col = "#c9c0ab";
+  const series = [
+    { label: ptsMode ? "Avg points" : "AdjO", color: col, points: [] },
+    { label: ptsMode ? "Avg allowed" : "AdjD", color: col, dash: true, points: [] },
+  ];
+  up.games.forEach((g,i)=>{ const v = val(g); if(v){ series[0].points.push([i+1, v[0]]); series[1].points.push([i+1, v[1]]); } });
+  const scU = {};
+  chartEl.innerHTML = lineChart(series, { h: 260, scaleOut: scU });
+  legend.textContent = ptsMode
+    ? "Solid = their average points scored · Dashed = their average points allowed (lower is better). Tap the chart for values."
+    : "Solid = their AdjO · Dashed = their AdjD (lower is better). Tap the chart for values.";
+  list.innerHTML = up.games.map(g=>{
+    const v = val(g);
+    const place = g.venue === "A" ? "@ " + g.opp : "vs " + g.opp + (g.venue === "N" ? " (N)" : "");
+    const nums = v ? (ptsMode ? `${Math.round(v[0])} scored · ${Math.round(v[1])} allowed` : `AdjO ${fmt(v[0])} · AdjD ${fmt(v[1])}`) : "";
+    return `<div style="display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--muted);min-width:54px">${fmtTs(g.ts)}</span><span style="flex:1">${place}</span><span style="color:var(--muted)">${nums}</span></div>`;
+  }).join("");
+  // Tap-to-inspect, same pattern as the season chart: marker line, dots,
+  // one chip per series, and the game named under the axis.
+  const svg = chartEl.querySelector("svg");
+  if(!svg || !scU.X) return;
+  const lines = series.map(s=> s.points.map(p=> [scU.X(p[0]), scU.Y(p[1])]));
+  const tools = chipTools(svg, scU, lines, 260 - 24, "up-mark");
+  svg.style.cursor = "crosshair";
+  let lastI = null;
+  svg.addEventListener("pointerdown", ev=>{
+    const rect = svg.getBoundingClientRect();
+    if(!rect.width) return;
+    const vx = (ev.clientX - rect.left) * (1060 / rect.width);
+    const i = Math.max(1, Math.min(up.games.length, Math.round(scU.x0 + (vx - 48) / (1060 - 48 - 10) * (scU.x1 - scU.x0))));
+    const mx = scU.X(i);
+    if(lastI === i){ svg.querySelectorAll(".up-mark").forEach(m=> m.remove()); lastI = null; return; }
+    lastI = i;
+    svg.querySelectorAll(".up-mark").forEach(m=> m.remove());
+    const ns = "http://www.w3.org/2000/svg";
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", mx); line.setAttribute("x2", mx);
+    line.setAttribute("y1", 10); line.setAttribute("y2", 260 - 24);
+    line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
+    line.setAttribute("class", "up-mark");
+    svg.appendChild(line);
+    const drawnRects = [];
+    const vfmt = ptsMode ? (v=> String(Math.round(v))) : fmt;
+    series.forEach(s=>{
+      const p = s.points.find(pt=> pt[0] === i);
+      if(!p) return;
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", mx); c.setAttribute("cy", scU.Y(p[1])); c.setAttribute("r", 5);
+      c.setAttribute("fill", s.color); c.setAttribute("stroke", "#16140f"); c.setAttribute("stroke-width", "1.5");
+      c.setAttribute("class", "up-mark");
+      svg.appendChild(c);
+      drawnRects.push(tools.drawChip(tools.placeChip(mx, p[1], vfmt(p[1]), drawnRects), s.color, vfmt(p[1]), !!s.dash, p[1]));
+    });
+    const g = up.games[i-1];
+    const t = document.createElementNS(ns, "text");
+    const cx = Math.min(Math.max(mx, 48 + 52), 1060 - 10 - 52);
+    t.setAttribute("x", cx); t.setAttribute("y", 256);
+    t.setAttribute("text-anchor", "middle");
+    t.style.fill = "var(--gt)"; t.style.fontSize = "20px"; t.style.fontWeight = "600";
+    t.textContent = `${fmtTs(g.ts)} · ${g.venue === "A" ? "@ " : "vs "}${g.opp}${g.venue === "N" ? " (N)" : ""}`;
+    t.setAttribute("class", "up-mark");
+    svg.appendChild(t);
+  });
 }
 
 // Polls (AP + Coaches) load live from ESPN, same open API as GameTracker.
