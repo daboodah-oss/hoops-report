@@ -33,6 +33,52 @@ def completed_events(year: int, team_id: int = config.ESPN_CENTER_TEAM_ID) -> li
     return out
 
 
+def field_goal_attempts(plays: list[dict]) -> list[dict]:
+    """Every field-goal attempt in feed order, then stably sorted by elapsed seconds.
+
+    Rule:  shootingPlay is true and pointsAttempted is 2 or 3.  Free throws carry
+    pointsAttempted 1 and drop out here; type.text cannot separate them (ESPN labels
+    missed free throws "MadeFreeThrow" too).  scoringPlay is the make/miss signal
+    (a missed free throw still carries scoreValue 1, so scoreValue is unreliable).
+    Ties within a second keep feed order, which is play order.
+
+    Known limit:  ESPN's box score can omit an attempt the feed still logs as a
+    shooting play (401916290, Indiana:  feed 63 FGA, box 62; the extra is one of
+    Darren Harris's seven logged threes against six in the box, most likely the
+    0:00 end-of-half heave).  That play class (a 0:00 miss followed by a dead-ball
+    team rebound) is counted by the box in 401921873, so no feed field separates it;
+    verified.fg_matches_boxscore reports the mismatch instead of a rule hiding it.
+    """
+    out = [{"t": clock_seconds(p["period"]["number"], p["clock"]["displayValue"]),
+            "team_id": p.get("team", {}).get("id"), "made": bool(p.get("scoringPlay")),
+            "three": p.get("pointsAttempted") == 3}
+           for p in plays if p.get("shootingPlay") and p.get("pointsAttempted") in (2, 3)]
+    out.sort(key=lambda a: a["t"])
+    return out
+
+
+def boxscore_fg(d: dict) -> dict[str, tuple[int, int]]:
+    """Team FGM, FGA from the summary's box score, keyed by team id (string)."""
+    out = {}
+    for t in d.get("boxscore", {}).get("teams", []):
+        for s in t.get("statistics", []):
+            if s.get("name") == "fieldGoalsMade-fieldGoalsAttempted":
+                m, a = s["displayValue"].split("-")
+                out[str(t["team"]["id"])] = (int(m), int(a))
+    return out
+
+
+def fg_matches_boxscore(attempts: list[dict], box: dict[str, tuple[int, int]], team_ids) -> bool:
+    """True when attempts-derived FGM and FGA equal the box score for every team."""
+    if not team_ids or any(tid not in box for tid in team_ids):
+        return False
+    for tid in team_ids:
+        mine = [a for a in attempts if a["team_id"] == tid]
+        if (sum(a["made"] for a in mine), len(mine)) != box[tid]:
+            return False
+    return True
+
+
 def scoring_progression(event_id: str, refresh: bool = False) -> dict:
     """Scoring plays with clock times, verified against the final score.
     Completed games never change, so the cache is reused (refresh=False)."""
@@ -54,6 +100,10 @@ def scoring_progression(event_id: str, refresh: bool = False) -> dict:
     final_ok = bool(pts) and pts[-1]["home"] == teams["home"]["score"] and pts[-1]["away"] == teams["away"]["score"]
     monotonic = all(b["t"] >= a["t"] and b["home"] >= a["home"] and b["away"] >= a["away"]
                     for a, b in zip(pts, pts[1:]))
+    attempts = field_goal_attempts(d.get("plays", []))
+    fg_ok = fg_matches_boxscore(attempts, boxscore_fg(d), [t["id"] for t in teams.values()])
     return {"event_id": event_id, "date": _et_date(comp.get("date", "")), "teams": teams,
             "neutral": bool(comp.get("neutralSite")), "periods": max((p["period"] for p in pts), default=0),
-            "scoring_plays": pts, "verified": {"final_score_matches": final_ok, "monotonic": monotonic}}
+            "scoring_plays": pts, "attempts": attempts,
+            "verified": {"final_score_matches": final_ok, "monotonic": monotonic,
+                         "fg_matches_boxscore": fg_ok}}
