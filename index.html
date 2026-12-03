@@ -296,6 +296,38 @@ function lineChart(series, opts){
     paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2"${s.dash ? ' stroke-dasharray="6 4"' : ""}/>` +
       s.points.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="${s.color}"><title>${s.label}: ${fmt(p[1],1)}</title></circle>`).join("");
   });
+  if(opts.zeroFill){
+    // Shade between the (single) series and the zero line, split by sign:
+    // the series color where it runs above zero, the compare color below,
+    // the way the Indy Pool margin chart reads. Segments that cross zero
+    // are split at the interpolated crossing so each fill stays on its side.
+    const s = series[0], yZ = Y(0), runs = [];
+    let cur = null;
+    s.points.forEach((p,i)=>{
+      const sign = p[1] >= 0 ? 1 : -1;
+      if(i > 0){
+        const q = s.points[i-1];
+        if((q[1] >= 0) !== (p[1] >= 0)){
+          const t = (0 - q[1]) / (p[1] - q[1]);
+          const cross = [q[0] + (p[0] - q[0]) * t, 0];
+          cur.pts.push(cross);
+          cur = { sign, pts: [cross] };
+          runs.push(cur);
+        }
+      }
+      if(!cur){ cur = { sign, pts: [] }; runs.push(cur); }
+      cur.pts.push(p);
+    });
+    let fills = "";
+    runs.forEach(r=>{
+      if(r.pts.length < 2 || X(r.pts[r.pts.length - 1][0]) <= X(r.pts[0][0])) return;
+      const top = r.pts.map((p,i)=> (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+      const first = r.pts[0], last = r.pts[r.pts.length - 1];
+      const col = r.sign > 0 ? s.color : "var(--accent2)";
+      fills += `<path d="${top} L${X(last[0]).toFixed(1)} ${yZ.toFixed(1)} L${X(first[0]).toFixed(1)} ${yZ.toFixed(1)} Z" fill="${col}" opacity="0.22"/>`;
+    });
+    paths = fills + paths;
+  }
   if(opts.scaleOut){ opts.scaleOut.X = X; opts.scaleOut.Y = Y; opts.scaleOut.x0 = x0; opts.scaleOut.x1 = x1; }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}${paths}</svg>`;
 }
@@ -675,8 +707,8 @@ function renderGT(d, el, focusName, focusHome){
       `<button class="gt gtb${mode==="points"?" on":""}" data-m="points">Points</button></div>`;
     const sc = {};
     if(mode === "margin"){
-      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:300, zeroLine:true, vlines, x1:xEnd, scaleOut: sc}) +
-        `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusName} margin (points, by game minute)</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
+      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:300, zeroLine:true, zeroFill:true, vlines, x1:xEnd, scaleOut: sc}) +
+        `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusName} margin (points, by game minute)</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName} leading</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     } else {
       html += lineChart([
         {label: focusPtsName, color:"var(--accent)", points: focusPts},
