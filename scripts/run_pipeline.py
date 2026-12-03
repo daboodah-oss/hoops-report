@@ -98,7 +98,9 @@ def run_season(year: int, current: int, log=print) -> dict:
         (gt_dir / "index.json").write_text(json.dumps(index, indent=1) + "\n")
         bad = [e["id"] for e in index if not (e["final_score_matches"] and e["monotonic"])]
         meta["gametracker"] = {"games": len(index), "unverified": bad}
-        log(f"[{year}] gametracker: {len(index)} IU games, unverified={bad}")
+        # FG attempts vs box score is logged, not gating: see docs/gametracker-fg-percent.md
+        fg_off = [e["id"] for e in index if not e["fg_matches_boxscore"]]
+        log(f"[{year}] gametracker: {len(index)} IU games, unverified={bad}, fg_boxscore_mismatch={fg_off}")
 
     # freshness proof: when each Torvik input was fetched, its checksum, collector or direct
     meta["inputs"] = rawcache.provenance(config.RAW, list(rawcache.torvik_files(year)))
