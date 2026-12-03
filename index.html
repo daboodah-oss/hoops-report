@@ -195,6 +195,7 @@
         <th data-k="W">W</th><th data-k="L">L</th>
         <th data-k="AdjOE">AdjO</th><th data-k="AdjDE">AdjD</th><th data-k="AdjEM">AdjEM</th>
         <th data-k="Barthag">Barthag</th><th data-k="pace">Pace</th>
+        <th data-k="avgPts">Avg Pts</th><th data-k="avgAll">Avg Allowed</th>
       </tr></thead>
       <tbody></tbody>
     </table></div>
@@ -961,7 +962,8 @@ function renderRatings(){
   document.querySelector("#ratingsTable tbody").innerHTML = rows.map(r=>
     `<tr data-team="${r.team}" class="${r.team===state.focus?'focus':''}"><td class="r">${r.rank}</td><td>${r.apRk<999?r.apRk:"—"}</td><td>${r.cpRk<999?r.cpRk:"—"}</td><td class="l fzT">${r.team}</td><td class="l">${confPill(r.conf)}</td>` +
     `<td>${r.W}</td><td>${r.L}</td><td>${fmt(r.AdjOE)}</td><td>${fmt(r.AdjDE)}</td><td>${sgn(r.AdjEM)}</td>` +
-    `<td>${fmt(r.Barthag,3)}</td><td>${fmt(r.pace)}</td></tr>`).join("");
+    `<td>${fmt(r.Barthag,3)}</td><td>${fmt(r.pace)}</td>` +
+    `<td>${r.avgPts==null?"—":fmt(r.avgPts)}</td><td>${r.avgAll==null?"—":fmt(r.avgAll)}</td></tr>`).join("");
   document.querySelectorAll("#ratingsTable tbody tr").forEach(tr=>
     tr.addEventListener("click", ()=> askSwitchPrimary(tr.dataset.team)));
   syncSortArrows("ratingsTable", state.sortK, state.sortDir);
@@ -1228,6 +1230,10 @@ async function init(){
     p.fg_pct = p.fga > 0 ? 100 * p.fgm / p.fga : null;
     p.stl = Math.round(p.stl_pg * p.gp);
   });
+  // Raw scoring averages for the All Teams table, from the same map the
+  // focus/compare cards use, so the numbers agree everywhere.
+  const _rm = rawMap();
+  state.ratings.forEach(r=>{ const v = _rm[r.team]; r.avgPts = v ? v[0] : null; r.avgAll = v ? v[1] : null; });
   state.meta = meta;
   gtIdx.forEach(g=> state.gtIndex[g.id]=g);
   document.getElementById("updated").textContent =
