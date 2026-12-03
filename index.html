@@ -489,7 +489,10 @@ function renderFocus(){
     });
   })();
   renderUpcoming();
-  if((!state.upcoming || state.upcoming.team !== state.focus) && !upLoading) loadUpcoming();
+  // An empty result retries on the next render: one failed ESPN fetch
+  // used to poison the section for the whole session (Dec 3), and a
+  // retry per user action is bounded and self-heals when ESPN recovers.
+  if((!state.upcoming || state.upcoming.team !== state.focus || !state.upcoming.games.length) && !upLoading) loadUpcoming();
   renderLog(fg);
   renderPlayers();
   renderTop3();
