@@ -101,8 +101,6 @@
   button.gtb.on{background:var(--gt);color:#16140f;font-weight:700}
   button.cmpchip{color:var(--accent2);border-color:var(--accent2)}
   button.cmpchip.on{background:var(--accent2);color:#16140f;font-weight:700}
-  button.modebtn{color:var(--text)}
-  button.modebtn.on{background:#c9c0ab;color:#16140f;font-weight:700;border-color:#c9c0ab}
   .scroll{overflow-x:auto}
   .links{display:flex;flex-wrap:wrap;gap:8px}
   .links a{border:1px solid var(--border);border-radius:20px;padding:6px 13px;color:var(--muted);text-decoration:none;font-size:13.5px;background:var(--surface)}
@@ -150,9 +148,9 @@
       <p class="hint" id="cmpMeta"></p>
       <div class="cards" id="cmpCards"></div>
     </div>
-    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding-left:4.53%">
-      <button class="gt modebtn on" id="modeEff">Efficiency</button>
-      <button class="gt modebtn" id="modePts">Points</button>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:14px;padding-left:4.53%">
+      <button class="gt gtb on" id="modeEff">Efficiency</button>
+      <button class="gt gtb" id="modePts">Points</button>
     </div>
     <div id="seasonChart"></div>
     <div class="legend" id="seasonLegend"></div>
@@ -718,7 +716,7 @@ function renderGT(d, el, focusName, focusHome){
   }
   function draw(mode){
     let html = `<p class="hint" style="margin-bottom:4px">${caption}</p>` +
-      `<div style="margin-bottom:6px;padding-left:4.53%"><button class="gt gtb${mode==="margin"?" on":""}" data-m="margin">Margin</button> ` +
+      `<div style="padding-left:4.53%"><button class="gt gtb${mode==="margin"?" on":""}" data-m="margin">Margin</button> ` +
       `<button class="gt gtb${mode==="points"?" on":""}" data-m="points">Points</button></div>`;
     const sc = {};
     if(mode === "margin"){
