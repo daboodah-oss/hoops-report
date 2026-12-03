@@ -101,6 +101,8 @@
   button.gtb.on{background:var(--gt);color:#16140f;font-weight:700}
   button.cmpchip{color:var(--accent2);border-color:var(--accent2)}
   button.cmpchip.on{background:var(--accent2);color:#16140f;font-weight:700}
+  button.modebtn{color:var(--text)}
+  button.modebtn.on{background:#c9c0ab;color:#16140f;font-weight:700;border-color:#c9c0ab}
   .scroll{overflow-x:auto}
   .links{display:flex;flex-wrap:wrap;gap:8px}
   .links a{border:1px solid var(--border);border-radius:20px;padding:6px 13px;color:var(--muted);text-decoration:none;font-size:13.5px;background:var(--surface)}
@@ -148,8 +150,10 @@
       <p class="hint" id="cmpMeta"></p>
       <div class="cards" id="cmpCards"></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
-      <h3 style="margin:0;font-size:14.5px;white-space:nowrap">Efficiency by game</h3>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px">
+      <h3 id="chartTitle" style="margin:0;font-size:14.5px;white-space:nowrap">Efficiency by game</h3>
+      <button class="gt modebtn on" id="modeEff">Efficiency</button>
+      <button class="gt modebtn" id="modePts">Points</button>
       <button class="gt" id="metricsBtn" style="margin-left:auto;color:var(--text);border:1.5px solid #6f675a;white-space:nowrap">What do these numbers mean?</button>
     </div>
     <div id="seasonChart"></div>
@@ -242,7 +246,7 @@
 <script>
 "use strict";
 const DATA = "data/2027/";
-const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, query: "" };
+const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", chartMode: "eff", sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, query: "" };
 
 function parseCSV(text){
   const lines = text.trim().split(/\r?\n/);
@@ -353,20 +357,29 @@ function renderFocus(){
     ].map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent2)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvg(state.cmp));
     wireCardClicks(document.getElementById("cmpCards"), state.cmp);
   }
-  // season chart: per-game adj oe/de for focus (+ compare adj oe)
-  // Chart encoding (Jeff, Nov 25): COLOR = team, LINE STYLE = metric.
-  // AdjO is always solid, AdjD always dashed, for every team.
+  // season chart: per-game values for focus (+ compare). Two modes on
+  // the same chart (Jeff, Dec 2): efficiency (AdjO/AdjD per 100
+  // possessions) or raw points scored / allowed. Chart encoding (Jeff,
+  // Nov 25): COLOR = team, LINE STYLE = metric. Offense is always solid,
+  // defense always dashed, for every team, in both modes.
+  const ptsMode = state.chartMode === "pts";
+  const fOff = ptsMode ? "pts" : "adj_oe", fDef = ptsMode ? "allowed" : "adj_de";
+  const nOff = ptsMode ? "Points" : "AdjO", nDef = ptsMode ? "Allowed" : "AdjD";
+  document.getElementById("chartTitle").textContent = ptsMode ? "Points by game" : "Efficiency by game";
+  document.getElementById("modeEff").classList.toggle("on", !ptsMode);
+  document.getElementById("modePts").classList.toggle("on", ptsMode);
   const fg = state.games.filter(g=>g.team===state.focus).sort((a,b)=> a.date<b.date?-1:1);
   const series = [
-    {label: state.focus+" AdjO", color:"var(--accent)", points: fg.map((g,i)=>[i+1, g.adj_oe])},
-    {label: state.focus+" AdjD", color:"var(--accent)", dash:true, points: fg.map((g,i)=>[i+1, g.adj_de])}
+    {label: state.focus+" "+nOff, color:"var(--accent)", points: fg.map((g,i)=>[i+1, +g[fOff]])},
+    {label: state.focus+" "+nDef, color:"var(--accent)", dash:true, points: fg.map((g,i)=>[i+1, +g[fDef]])}
   ];
   let legend = `<span><span class="sw" style="background:var(--accent)"></span>${state.focus}</span>` +
-    `<span>Solid = AdjO · Dashed = AdjD (lower is better)</span>`;
+    (ptsMode ? `<span>Solid = Points scored · Dashed = Points allowed (lower is better)</span>`
+             : `<span>Solid = AdjO · Dashed = AdjD (lower is better)</span>`);
   if(cmp){
     const cg = state.games.filter(g=>g.team===state.cmp).sort((a,b)=> a.date<b.date?-1:1);
-    series.push({label: cmp.team+" AdjO", color:"var(--accent2)", points: cg.map((g,i)=>[i+1, g.adj_oe])});
-    series.push({label: cmp.team+" AdjD", color:"var(--accent2)", dash:true, points: cg.map((g,i)=>[i+1, g.adj_de])});
+    series.push({label: cmp.team+" "+nOff, color:"var(--accent2)", points: cg.map((g,i)=>[i+1, +g[fOff]])});
+    series.push({label: cmp.team+" "+nDef, color:"var(--accent2)", dash:true, points: cg.map((g,i)=>[i+1, +g[fDef]])});
     legend += `<span><span class="sw" style="background:var(--accent2)"></span>${cmp.team}</span>`;
   }
   const scS = {};
@@ -399,6 +412,7 @@ function renderFocus(){
       line.setAttribute("class", "sc-mark");
       svg.appendChild(line);
       const drawnRects = [];
+      const vfmt = ptsMode ? (v=> String(Math.round(v))) : fmt;
       series.forEach(s=>{
         const p = s.points.find(pt=> pt[0] === g);
         if(!p) return;
@@ -407,7 +421,7 @@ function renderFocus(){
         c.setAttribute("fill", s.color); c.setAttribute("stroke", "#16140f"); c.setAttribute("stroke-width", "1.5");
         c.setAttribute("class", "sc-mark");
         svg.appendChild(c);
-        drawnRects.push(tools.drawChip(tools.placeChip(mx, p[1], fmt(p[1]), drawnRects), s.color, fmt(p[1]), !!s.dash, p[1]));
+        drawnRects.push(tools.drawChip(tools.placeChip(mx, p[1], vfmt(p[1]), drawnRects), s.color, vfmt(p[1]), !!s.dash, p[1]));
       });
       const gm = fg[g-1];
       const label = gm ? `Game ${g} · ${gm.venue==="A" ? "@ " : "vs "}${gm.opp}` : `Game ${g}`;
@@ -1041,6 +1055,8 @@ async function init(){
     p.before(b);
   });
   document.getElementById("top3Metric").addEventListener("change", renderTop3);
+  document.getElementById("modeEff").addEventListener("click", ()=>{ if(state.chartMode!=="eff"){ state.chartMode = "eff"; renderFocus(); } });
+  document.getElementById("modePts").addEventListener("click", ()=>{ if(state.chartMode!=="pts"){ state.chartMode = "pts"; renderFocus(); } });
   document.getElementById("teamSearch").addEventListener("input", e=>{ state.query = e.target.value; renderRatings(); });
   document.querySelectorAll("#ratingsTable th").forEach(th=> th.addEventListener("click", ()=>{
     const k = th.dataset.k;
