@@ -1080,7 +1080,7 @@ async function loadUpcoming(){
     games.sort((a,b)=> a.ts - b.ts);
     state.upcoming = { team, games };
   }catch(e){
-    state.upcoming = { team, games: [] };
+    state.upcoming = { team, games: [], err: String((e && e.message) || e) };
   }
   upLoading = false;
   if(state.focus === team) renderUpcoming();
@@ -1098,7 +1098,7 @@ function renderUpcoming(){
     return;
   }
   if(!up.games.length){
-    note.textContent = "Upcoming schedule unavailable right now.";
+    note.textContent = "Upcoming schedule unavailable right now." + (up.err ? " (" + up.err + ")" : "");
     chartEl.innerHTML = ""; legend.textContent = ""; list.innerHTML = "";
     return;
   }
