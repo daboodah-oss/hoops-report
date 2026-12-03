@@ -79,6 +79,7 @@
   th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
   th.l,td.l{text-align:left}
+  th.r,td.r{text-align:right}
   th{cursor:pointer;user-select:none;color:var(--text);font-weight:600;background:#3f3e3a;box-shadow:inset 0 -2px 0 #ece7dd}
   th.sorted{color:#fff}
   th .sarr{font-size:9px;margin-left:4px;color:#ece7dd}
@@ -176,9 +177,9 @@
 
   <section id="players">
     <div class="sec-head"><h2 id="playersTitle">Players</h2>
-    <p class="hint desc">Season stats for the focus team. Tap a column heading to sort by it; tap again to flip the order.</p></div>
+    <p class="hint desc">Season stats for the focus team. Tap a column heading to sort by it; tap again to flip the order. Totals sit next to their per-game averages. eFG% (effective field-goal percentage) counts a made three as a make and a half, since it is worth an extra point. TS% (true shooting percentage) folds twos, threes, and free throws into one scoring-efficiency number. USG% (usage rate) is the share of team possessions a player uses with a shot, free throws, or a turnover while he is on the floor. ORtg (offensive rating) is points produced per 100 possessions.</p></div>
     <div class="scroll"><table id="playerTable">
-      <thead><tr><th data-k="player">Player</th><th data-k="class">Class</th><th data-k="mpg">MPG</th><th data-k="pts_pg">PTS</th><th data-k="reb_pg">REB</th><th data-k="ast_pg">AST</th><th data-k="efg">eFG%</th><th data-k="ts">TS%</th><th data-k="usg">USG%</th><th data-k="ortg">ORtg</th></tr></thead>
+      <thead><tr><th data-k="player">Player</th><th data-k="class">Class</th><th data-k="gp">GP</th><th data-k="min">MIN</th><th data-k="mpg">MPG</th><th data-k="pts">PTS</th><th data-k="pts_pg">PPG</th><th data-k="reb_pg">RPG</th><th data-k="ast_pg">APG</th><th data-k="fgm">FGM</th><th data-k="fga">FGA</th><th data-k="fg_pct">FG%</th><th data-k="fg3m">3PM</th><th data-k="fg3a">3PA</th><th data-k="fg3_pct">3P%</th><th data-k="ftm">FTM</th><th data-k="fta">FTA</th><th data-k="ft_pct">FT%</th><th data-k="stl">STL</th><th data-k="stl_pg">SPG</th><th data-k="efg">eFG%</th><th data-k="ts">TS%</th><th data-k="usg">USG%</th><th data-k="ortg">ORtg</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
@@ -190,7 +191,7 @@
     <div class="controls"><input type="search" id="teamSearch" placeholder="Search teams or conferences…"></div>
     <div class="scroll stickybox"><table id="ratingsTable">
       <thead><tr>
-        <th data-k="rank">Rk</th><th data-k="apRk">AP</th><th data-k="cpRk">CP</th><th data-k="team" class="l fzT">Team</th><th data-k="conf" class="l">Conf</th>
+        <th data-k="rank" class="r">Rk</th><th data-k="apRk">AP</th><th data-k="cpRk">CP</th><th data-k="team" class="l fzT">Team</th><th data-k="conf" class="l">Conf</th>
         <th data-k="W">W</th><th data-k="L">L</th>
         <th data-k="AdjOE">AdjO</th><th data-k="AdjDE">AdjD</th><th data-k="AdjEM">AdjEM</th>
         <th data-k="Barthag">Barthag</th><th data-k="pace">Pace</th>
@@ -935,10 +936,14 @@ function renderPlayers(){
   });
   document.getElementById("playersTitle").textContent = state.focus + " players";
   document.querySelector("#playerTable tbody").innerHTML = ps.map(p=>
-    `<tr><td>${p.player}</td><td>${p.class||""}</td><td>${fmt(p.mpg)}</td><td>${fmt(p.pts_pg)}</td>` +
-    `<td>${fmt(p.reb_pg)}</td><td>${fmt(p.ast_pg)}</td><td>${fmt(p.efg,1)}</td><td>${fmt(p.ts,1)}</td>` +
+    `<tr><td>${p.player}</td><td>${p.class||""}</td><td>${fmt(p.gp,0)}</td><td>${fmt(p.min,0)}</td><td>${fmt(p.mpg)}</td>` +
+    `<td>${fmt(p.pts,0)}</td><td>${fmt(p.pts_pg)}</td><td>${fmt(p.reb_pg)}</td><td>${fmt(p.ast_pg)}</td>` +
+    `<td>${fmt(p.fgm,0)}</td><td>${fmt(p.fga,0)}</td><td>${p.fg_pct==null?"—":fmt(p.fg_pct,1)}</td>` +
+    `<td>${fmt(p.fg3m,0)}</td><td>${fmt(p.fg3a,0)}</td><td>${p.fg3a>0?fmt(p.fg3_pct*100,1):"—"}</td>` +
+    `<td>${fmt(p.ftm,0)}</td><td>${fmt(p.fta,0)}</td><td>${p.fta>0?fmt(p.ft_pct*100,1):"—"}</td>` +
+    `<td>${fmt(p.stl,0)}</td><td>${fmt(p.stl_pg)}</td><td>${fmt(p.efg,1)}</td><td>${fmt(p.ts,1)}</td>` +
     `<td>${fmt(p.usg,1)}</td><td>${fmt(p.ortg,0)}</td></tr>`).join("") ||
-    "<tr><td colspan='10'>No player data for this team.</td></tr>";
+    "<tr><td colspan='24'>No player data for this team.</td></tr>";
   syncSortArrows("playerTable", k, dir);
 }
 
@@ -954,7 +959,7 @@ function renderRatings(){
     return state.sortDir * (va - vb);
   });
   document.querySelector("#ratingsTable tbody").innerHTML = rows.map(r=>
-    `<tr data-team="${r.team}" class="${r.team===state.focus?'focus':''}"><td>${r.rank}</td><td>${r.apRk<999?r.apRk:"—"}</td><td>${r.cpRk<999?r.cpRk:"—"}</td><td class="l fzT">${r.team}</td><td class="l">${confPill(r.conf)}</td>` +
+    `<tr data-team="${r.team}" class="${r.team===state.focus?'focus':''}"><td class="r">${r.rank}</td><td>${r.apRk<999?r.apRk:"—"}</td><td>${r.cpRk<999?r.cpRk:"—"}</td><td class="l fzT">${r.team}</td><td class="l">${confPill(r.conf)}</td>` +
     `<td>${r.W}</td><td>${r.L}</td><td>${fmt(r.AdjOE)}</td><td>${fmt(r.AdjDE)}</td><td>${sgn(r.AdjEM)}</td>` +
     `<td>${fmt(r.Barthag,3)}</td><td>${fmt(r.pace)}</td></tr>`).join("");
   document.querySelectorAll("#ratingsTable tbody tr").forEach(tr=>
@@ -1212,6 +1217,17 @@ async function init(){
   state.ratings = parseCSV(ratingsTxt);
   state.games = parseCSV(gamesTxt);
   state.players = parseCSV(playersTxt);
+  // Derived counting stats the player file implies but does not carry as
+  // columns: total minutes (from the per-game average), combined field
+  // goals (the file splits twos and threes), FG%, and total steals (the
+  // per-game rate times games played; verified integral for full teams).
+  state.players.forEach(p=>{
+    p.min = Math.round(p.mpg * p.gp);
+    p.fgm = p.fg2m + p.fg3m;
+    p.fga = p.fg2a + p.fg3a;
+    p.fg_pct = p.fga > 0 ? 100 * p.fgm / p.fga : null;
+    p.stl = Math.round(p.stl_pg * p.gp);
+  });
   state.meta = meta;
   gtIdx.forEach(g=> state.gtIndex[g.id]=g);
   document.getElementById("updated").textContent =
