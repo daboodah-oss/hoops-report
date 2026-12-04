@@ -106,5 +106,17 @@
    "home": 77,
    "away": 61
   }
+ },
+ {
+  "id": "401916292",
+  "date": "2026-12-03",
+  "name": "Western Illinois Leathernecks at Indiana Hoosiers",
+  "final_score_matches": true,
+  "monotonic": true,
+  "fg_matches_boxscore": true,
+  "score": {
+   "home": 88,
+   "away": 57
+  }
  }
 ]
