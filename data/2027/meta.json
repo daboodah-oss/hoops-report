@@ -1,6 +1,6 @@
 {
   "season": 2027,
-  "built_utc": "2026-12-04T07:17:02+00:00",
+  "built_utc": "2026-12-04T10:52:54+00:00",
   "games_d1": 1442,
   "teams": 365,
   "last_game_date": "2026-12-03",
@@ -44,17 +44,17 @@
     "torvik_2027_gamestats.json": {
       "fetched_utc": "2026-12-04T07:12:21+00:00",
       "sha256": "9a16f3f6be843ce657adba1ba9327c7fedcf74ee65081a1803a3294719ff24b2",
-      "via": "direct"
+      "via": "collector"
     },
     "torvik_2027_team_results.csv": {
       "fetched_utc": "2026-12-04T07:12:26+00:00",
       "sha256": "0c0824224c74471f7d0cb607c99e10302335ea53d5eea67002e5575d68093cf2",
-      "via": "direct"
+      "via": "collector"
     },
     "torvik_2027_players.json": {
       "fetched_utc": "2026-12-04T07:12:31+00:00",
       "sha256": "ee0c8be1bbc5a3129e2858978ef0dc6c4e48e74932f60c80638977f4e2d0efc1",
-      "via": "direct"
+      "via": "collector"
     }
   }
 }
