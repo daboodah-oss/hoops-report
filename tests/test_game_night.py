@@ -51,6 +51,20 @@ def test_window_math():
     assert gn.cutoff_for(date(2026, 12, 2)) == datetime(2026, 12, 3, 2, 0, tzinfo=ET)
 
 
+def test_next_check():
+    tip = datetime(2026, 12, 7, 19, 0, tzinfo=ET)
+    day = date(2026, 12, 7)
+    # Before the window: the next check is the moment it opens (tip + 2:05).
+    assert gn.next_check(datetime(2026, 12, 7, 11, 47, tzinfo=ET), tip, day) == \
+        datetime(2026, 12, 7, 21, 5, tzinfo=ET)
+    # Inside the window: one check interval (15 min) from now.
+    assert gn.next_check(datetime(2026, 12, 7, 21, 20, tzinfo=ET), tip, day) == \
+        datetime(2026, 12, 7, 21, 35, tzinfo=ET)
+    # Too close to the 2:00 AM cutoff, and past it: no next check.
+    assert gn.next_check(datetime(2026, 12, 8, 1, 50, tzinfo=ET), tip, day) is None
+    assert gn.next_check(datetime(2026, 12, 8, 2, 30, tzinfo=ET), tip, day) is None
+
+
 def test_detect_game():
     rows = [_row("12/2/26", "Duke", "Kansas"),
             _row("12/1/26", "Indiana", "Rutgers"),
