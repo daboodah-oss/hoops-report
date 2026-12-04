@@ -170,7 +170,7 @@
 
   <section id="upcoming">
     <div class="sec-head"><h2>Upcoming opponents</h2>
-    <p class="hint desc">Every remaining regular-season game on the focus team's schedule, from ESPN.  Each spot plots that opponent's current season numbers:  adjusted offense and defense, or in Points mode their average points scored and allowed.  The red lines are the focus team's own numbers, solid for offense and dashed for defense, so each opponent reads against them at a glance.  Once a game is played it moves to the game log with the actual numbers.</p></div>
+    <p class="hint desc">Every remaining regular-season game on the focus team's schedule, from ESPN.  Each spot plots that opponent's current season numbers:  adjusted offense and defense, or in Points mode their average points scored and allowed.  The red lines are the focus team's own numbers, solid for offense and dashed for defense, so each opponent reads against them at a glance.  The table under the chart shows all four numbers for every game and sorts by any column.  Once a game is played it moves to the game log with the actual numbers.</p></div>
     <p class="hint" id="upNote" style="margin:2px 0 8px">Loading schedule from ESPN...</p>
     <div style="padding-left:4.53%;margin-bottom:6px"><button class="gt gtb on" id="upModeEff">Efficiency</button> <button class="gt gtb" id="upModePts">Points</button></div>
     <div id="upChart"></div>
@@ -256,7 +256,7 @@
 <script>
 "use strict";
 const DATA = "data/2027/";
-const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", chartMode: "eff", upcoming: null, sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, query: "" };
+const state = { ratings: [], games: [], players: [], meta: null, gtIndex: {}, focus: "Indiana", cmp: "", chartMode: "eff", upcoming: null, sortK: "rank", sortDir: 1, pSortK: "pts_pg", pSortDir: -1, upSortK: "date", upSortDir: 1, query: "" };
 
 function parseCSV(text){
   const lines = text.trim().split(/\r?\n/);
@@ -1136,16 +1136,46 @@ function renderUpcoming(){
   legend.innerHTML = ptsMode
     ? `<span><span class="sw" style="background:${col}"></span>Opponents: solid = average points scored · dashed = average allowed</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = average scored · dashed = average allowed</span><span>Tap the chart for values.</span>`
     : `<span><span class="sw" style="background:${col}"></span>Opponents: solid = AdjO · dashed = AdjD (lower is better)</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = AdjO · dashed = AdjD</span><span>Tap the chart for values.</span>`;
-  const head = ptsMode
-    ? `<tr><th>Date</th><th>Opponent</th><th class="r">Avg Pts</th><th class="r">Avg Allowed</th></tr>`
-    : `<tr><th>Date</th><th>Opponent</th><th class="r">AdjO</th><th class="r">AdjD</th></tr>`;
-  const rowsHtml = up.games.map(g=>{
-    const v = val(g);
+  // The table always shows all four numbers (efficiency and scoring) and
+  // sorts by any column, per the table template; only the chart follows
+  // the Efficiency/Points toggle. Default order is the schedule itself.
+  const UP_COLS = [
+    { k: "date", label: "Date", num: false },
+    { k: "opp", label: "Opponent", num: false },
+    { k: "adjO", label: "AdjO", num: true },
+    { k: "adjD", label: "AdjD", num: true },
+    { k: "avgPts", label: "Avg Pts", num: true },
+    { k: "avgAll", label: "Avg Allowed", num: true },
+  ];
+  const upVal = (g, k) => {
+    if(k === "date") return g.ts;
+    if(k === "opp") return g.opp;
+    if(k === "adjO" || k === "adjD"){ const r = teamRow(g.opp); return r ? (k === "adjO" ? r.AdjOE : r.AdjDE) : null; }
+    const a = rawAvgNum(g.opp); return a ? (k === "avgPts" ? a[0] : a[1]) : null;
+  };
+  const sk = state.upSortK, sd = state.upSortDir;
+  const sortedGames = [...up.games].sort((a, b) => {
+    const va = upVal(a, sk), vb = upVal(b, sk);
+    if(va === null || va === undefined) return 1;
+    if(vb === null || vb === undefined) return -1;
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sd;
+  });
+  const head = "<tr>" + UP_COLS.map(c => {
+    const active = sk === c.k;
+    return `<th data-k="${c.k}" class="${c.num ? "r" : "l"}"${active ? ` aria-sort="${sd > 0 ? "ascending" : "descending"}"` : ""}>${c.label}${active ? ` <span class="sarr">${sd > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
+  }).join("") + "</tr>";
+  const rowsHtml = sortedGames.map(g => {
     const place = g.venue === "A" ? "@ " + g.opp : "vs " + g.opp + (g.venue === "N" ? " (N)" : "");
-    const nums = v ? (ptsMode ? `<td class="r">${Math.round(v[0])}</td><td class="r">${Math.round(v[1])}</td>` : `<td class="r">${fmt(v[0])}</td><td class="r">${fmt(v[1])}</td>`) : `<td class="r"></td><td class="r"></td>`;
-    return `<tr><td>${fmtTs(g.ts)}</td><td>${place}</td>${nums}</tr>`;
+    const cell = k => { const v = upVal(g, k); return v === null || v === undefined ? `<td class="r"></td>` : `<td class="r">${fmt(v)}</td>`; };
+    return `<tr><td>${fmtTs(g.ts)}</td><td class="l">${place}</td>${cell("adjO")}${cell("adjD")}${cell("avgPts")}${cell("avgAll")}</tr>`;
   }).join("");
-  list.innerHTML = `<div class="scroll stickybox"><table id="upTable"><thead>${head}</thead><tbody>${rowsHtml}</tbody></table></div>`;
+  list.innerHTML = `<div class="scroll stickybox" style="margin-top:12px"><table id="upTable"><thead>${head}</thead><tbody>${rowsHtml}</tbody></table></div>`;
+  list.querySelectorAll("#upTable th[data-k]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    if(state.upSortK === k) state.upSortDir = -state.upSortDir;
+    else { state.upSortK = k; state.upSortDir = UP_COLS.find(c => c.k === k).num ? -1 : 1; }
+    renderUpcoming();
+  }));
   // Tap-to-inspect, same pattern as the season chart: marker line, dots,
   // one chip per series, and the game named under the axis.
   const svg = chartEl.querySelector("svg");
