@@ -88,6 +88,8 @@
   tr.focus{background:var(--surface2);font-weight:600}
   #logTable{font-size:12.5px}
   #logTable th,#logTable td{padding:4px 6px}
+  #upTable{font-size:12.5px}
+  #upTable th,#upTable td{padding:4px 6px}
   button.scorebtn{font-size:12.5px;padding:3px 8px}
   button.scorebtn.winb{border-color:var(--good)}
   button.scorebtn.lossb{border-color:var(--bad)}
@@ -168,8 +170,9 @@
 
   <section id="upcoming">
     <div class="sec-head"><h2>Upcoming opponents</h2>
-    <p class="hint desc">The next five teams on the focus team's schedule, from ESPN.  Each spot plots that opponent's current season numbers:  adjusted offense and defense, or in Points mode their average points scored and allowed.  Once a game is played it moves to the game log with the actual numbers.</p></div>
+    <p class="hint desc">Every remaining regular-season game on the focus team's schedule, from ESPN.  Each spot plots that opponent's current season numbers:  adjusted offense and defense, or in Points mode their average points scored and allowed.  The red lines are the focus team's own numbers, solid for offense and dashed for defense, so each opponent reads against them at a glance.  Once a game is played it moves to the game log with the actual numbers.</p></div>
     <p class="hint" id="upNote" style="margin:2px 0 8px">Loading schedule from ESPN...</p>
+    <div style="padding-left:4.53%;margin-bottom:6px"><button class="gt gtb on" id="upModeEff">Efficiency</button> <button class="gt gtb" id="upModePts">Points</button></div>
     <div id="upChart"></div>
     <div class="legend" id="upLegend" style="margin:6px 0 2px"></div>
     <div id="upList"></div>
@@ -274,6 +277,7 @@ function lineChart(series, opts){
   const W = opts.w || 1060, H = opts.h || 240, P = {l:48,r:10,t:10,b:24};
   let xs = [], ys = [];
   series.forEach(s=>s.points.forEach(p=>{xs.push(p[0]); ys.push(p[1]);}));
+  (opts.hlines||[]).forEach(h=> ys.push(h.y));
   if(!xs.length) return "<p class='hint'>No games yet.</p>";
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if(opts.x1 !== undefined) x1 = opts.x1;
@@ -290,6 +294,10 @@ function lineChart(series, opts){
   (opts.vlines||[]).forEach(v=>{ if(v>x0 && v<x1){ const x=X(v);
     g += `<line x1="${x}" y1="${P.t}" x2="${x}" y2="${H-P.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 4" opacity="0.65"/>`; } });
   g += `<rect x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}" fill="none" stroke="#6f675a" stroke-width="2"/>`;
+  // Horizontal reference lines (e.g. the focus team's own averages on
+  // the Upcoming chart), drawn under the series.
+  (opts.hlines||[]).forEach(h=>{ const y = Y(h.y);
+    g += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="${h.color}" stroke-width="1.5"${h.dash ? ' stroke-dasharray="6 4"' : ""} opacity="0.85"/>`; });
   // With zeroFill, the (single) series is split into runs by sign around
   // zero, split at the interpolated crossing: each run gets its own fill
   // between the line and the zero line AND its own line color, the series
@@ -1015,7 +1023,7 @@ function renderRatings(){
   syncSortArrows("ratingsTable", state.sortK, state.sortDir);
 }
 
-// Upcoming opponents: the focus team's next five games, live from ESPN's
+// Upcoming opponents: the focus team's remaining schedule, live from ESPN's
 // schedule (same open API as the polls). Each opponent is plotted at its
 // CURRENT season numbers: AdjO/AdjD, or in Points mode its average points
 // scored and allowed. Played games move to the game log with actuals.
@@ -1075,7 +1083,6 @@ async function loadUpcoming(){
       const opp = espnResolve(oppC.team?.location || "");
       if(!opp || !teamRow(opp)) continue;
       games.push({ ts: dt.getTime(), opp, venue: comp.neutralSite ? "N" : (mine.homeAway === "away" ? "A" : "H") });
-      if(games.length >= 5) break;
     }
     games.sort((a,b)=> a.ts - b.ts);
     state.upcoming = { team, games };
@@ -1102,35 +1109,50 @@ function renderUpcoming(){
     chartEl.innerHTML = ""; legend.textContent = ""; list.innerHTML = "";
     return;
   }
-  note.textContent = `Next ${up.games.length} for ${state.focus} · schedule via ESPN · each spot is that opponent's current season numbers`;
+  note.textContent = `Remaining ${up.games.length} games for ${state.focus} · schedule via ESPN · each spot is that opponent's current season numbers`;
   const ptsMode = state.chartMode === "pts";
+  document.getElementById("upModeEff").classList.toggle("on", !ptsMode);
+  document.getElementById("upModePts").classList.toggle("on", ptsMode);
   const val = g => {
     if(ptsMode){ const a = rawAvgNum(g.opp); return a ? [a[0], a[1]] : null; }
     const r = teamRow(g.opp); return r ? [r.AdjOE, r.AdjDE] : null;
   };
+  // The focus team's own numbers ride as straight red reference lines,
+  // solid for offense and dashed for defense, the season chart's encoding
+  // (red = the primary team).
+  const fr = teamRow(state.focus);
+  const fAvg = rawAvgNum(state.focus);
+  const ref = ptsMode ? (fAvg ? [fAvg[0], fAvg[1]] : null) : (fr ? [fr.AdjOE, fr.AdjDE] : null);
   const col = "#c9c0ab";
   const series = [
     { label: ptsMode ? "Avg points" : "AdjO", color: col, points: [] },
     { label: ptsMode ? "Avg allowed" : "AdjD", color: col, dash: true, points: [] },
   ];
   up.games.forEach((g,i)=>{ const v = val(g); if(v){ series[0].points.push([i+1, v[0]]); series[1].points.push([i+1, v[1]]); } });
+  const UPH = 345;
   const scU = {};
-  chartEl.innerHTML = lineChart(series, { h: 260, scaleOut: scU });
-  legend.textContent = ptsMode
-    ? "Solid = their average points scored · Dashed = their average points allowed (lower is better). Tap the chart for values."
-    : "Solid = their AdjO · Dashed = their AdjD (lower is better). Tap the chart for values.";
-  list.innerHTML = up.games.map(g=>{
+  chartEl.innerHTML = lineChart(series, { h: UPH, scaleOut: scU,
+    hlines: ref ? [{ y: ref[0], color: "var(--accent)" }, { y: ref[1], color: "var(--accent)", dash: true }] : [] });
+  legend.innerHTML = ptsMode
+    ? `<span><span class="sw" style="background:${col}"></span>Opponents: solid = average points scored · dashed = average allowed</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = average scored · dashed = average allowed</span><span>Tap the chart for values.</span>`
+    : `<span><span class="sw" style="background:${col}"></span>Opponents: solid = AdjO · dashed = AdjD (lower is better)</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = AdjO · dashed = AdjD</span><span>Tap the chart for values.</span>`;
+  const head = ptsMode
+    ? `<tr><th>Date</th><th>Opponent</th><th class="r">Avg Pts</th><th class="r">Avg Allowed</th></tr>`
+    : `<tr><th>Date</th><th>Opponent</th><th class="r">AdjO</th><th class="r">AdjD</th></tr>`;
+  const rowsHtml = up.games.map(g=>{
     const v = val(g);
     const place = g.venue === "A" ? "@ " + g.opp : "vs " + g.opp + (g.venue === "N" ? " (N)" : "");
-    const nums = v ? (ptsMode ? `${Math.round(v[0])} scored · ${Math.round(v[1])} allowed` : `AdjO ${fmt(v[0])} · AdjD ${fmt(v[1])}`) : "";
-    return `<div style="display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--muted);min-width:54px">${fmtTs(g.ts)}</span><span style="flex:1">${place}</span><span style="color:var(--muted)">${nums}</span></div>`;
+    const nums = v ? (ptsMode ? `<td class="r">${Math.round(v[0])}</td><td class="r">${Math.round(v[1])}</td>` : `<td class="r">${fmt(v[0])}</td><td class="r">${fmt(v[1])}</td>`) : `<td class="r"></td><td class="r"></td>`;
+    return `<tr><td>${fmtTs(g.ts)}</td><td>${place}</td>${nums}</tr>`;
   }).join("");
+  list.innerHTML = `<div class="scroll stickybox"><table id="upTable"><thead>${head}</thead><tbody>${rowsHtml}</tbody></table></div>`;
   // Tap-to-inspect, same pattern as the season chart: marker line, dots,
   // one chip per series, and the game named under the axis.
   const svg = chartEl.querySelector("svg");
   if(!svg || !scU.X) return;
   const lines = series.map(s=> s.points.map(p=> [scU.X(p[0]), scU.Y(p[1])]));
-  const tools = chipTools(svg, scU, lines, 260 - 24, "up-mark");
+  if(ref) ref.forEach(v=> lines.push([[48, scU.Y(v)], [1050, scU.Y(v)]]));
+  const tools = chipTools(svg, scU, lines, UPH - 24, "up-mark");
   svg.style.cursor = "crosshair";
   let lastI = null;
   svg.addEventListener("pointerdown", ev=>{
@@ -1145,7 +1167,7 @@ function renderUpcoming(){
     const ns = "http://www.w3.org/2000/svg";
     const line = document.createElementNS(ns, "line");
     line.setAttribute("x1", mx); line.setAttribute("x2", mx);
-    line.setAttribute("y1", 10); line.setAttribute("y2", 260 - 24);
+    line.setAttribute("y1", 10); line.setAttribute("y2", UPH - 24);
     line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
     line.setAttribute("class", "up-mark");
     svg.appendChild(line);
@@ -1164,7 +1186,7 @@ function renderUpcoming(){
     const g = up.games[i-1];
     const t = document.createElementNS(ns, "text");
     const cx = Math.min(Math.max(mx, 48 + 52), 1060 - 10 - 52);
-    t.setAttribute("x", cx); t.setAttribute("y", 256);
+    t.setAttribute("x", cx); t.setAttribute("y", UPH - 4);
     t.setAttribute("text-anchor", "middle");
     t.style.fill = "var(--gt)"; t.style.fontSize = "20px"; t.style.fontWeight = "600";
     t.textContent = `${fmtTs(g.ts)} · ${g.venue === "A" ? "@ " : "vs "}${g.opp}${g.venue === "N" ? " (N)" : ""}`;
@@ -1335,6 +1357,8 @@ async function init(){
   document.getElementById("top3Metric").addEventListener("change", renderTop3);
   document.getElementById("modeEff").addEventListener("click", ()=>{ if(state.chartMode!=="eff"){ state.chartMode = "eff"; renderFocus(); } });
   document.getElementById("modePts").addEventListener("click", ()=>{ if(state.chartMode!=="pts"){ state.chartMode = "pts"; renderFocus(); } });
+  document.getElementById("upModeEff").addEventListener("click", ()=>{ if(state.chartMode!=="eff"){ state.chartMode = "eff"; renderFocus(); } });
+  document.getElementById("upModePts").addEventListener("click", ()=>{ if(state.chartMode!=="pts"){ state.chartMode = "pts"; renderFocus(); } });
   document.getElementById("teamSearch").addEventListener("input", e=>{ state.query = e.target.value; renderRatings(); });
   document.querySelectorAll("#ratingsTable th").forEach(th=> th.addEventListener("click", ()=>{
     const k = th.dataset.k;
