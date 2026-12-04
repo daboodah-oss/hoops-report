@@ -7,16 +7,23 @@ Indiana game nights only:
 
     python scripts/game_night.py
 
-Flow: read Indiana's ESPN schedule (team id in config).  No game today (ET): print one
-line and exit 0.  Game today: if the live site already shows today's game, exit 0.
-Otherwise wait until tip + 2 h 05 min, then poll Torvik's gamestats file every 10
-minutes (the pipeline's own polite fetch) until it contains an Indiana game dated
-today.  Cutoff 2:00 AM ET: exit 0 without publishing; the 05:52 ET VM run remains the
-backstop.  On detection: collect with --force (fresh Torvik files, cache bypassed),
-publish through scripts/run_pipeline_vm.sh (the same path as the 05:52 ET run), then
-verify the live meta.json shows today's date.  Any failure exits nonzero.
+Each run is a single short check; no run waits or polls in a loop (a scheduled run
+that sits for hours gets killed by the platform, which is how the first version
+died on 2026-12-03).  Flow: read Indiana's ESPN schedule (team id in config).  No
+game today (ET): print one line and exit 0.  Game today and the live site already
+shows it: exit 0.  Before the poll window (tip + 2 h 05 min), or inside it with
+Torvik not yet posting the game: print a NEXT_CHECK line naming when the next
+check should run and exit 0; the cron worker chains a one-off run for that time,
+so checks land every 15 minutes inside the window without any run staying alive.
+Cutoff 2:00 AM ET: exit 0 without publishing; the 05:52 ET VM run remains the
+backstop.  On detection: refresh the cached ESPN schedule (so the pipeline's
+GameTracker step sees the game as completed), collect with --force (fresh Torvik
+files, cache bypassed), publish through scripts/run_pipeline_vm.sh (the same path
+as the 05:52 ET run), then verify the live meta.json shows today's date.  Any
+failure exits nonzero.
 
-Run daily at 11:47 ET by the Muse cron `hoops-game-night`; see docs/torvik-fetch.md.
+Started daily at 11:47 ET by the Muse cron `hoops-game-night`, whose worker
+follows the NEXT_CHECK contract; see docs/torvik-fetch.md.
 """
 import argparse
 import json
@@ -39,7 +46,7 @@ ET = ZoneInfo("America/Indiana/Indianapolis")
 TEAM_ID = config.ESPN_CENTER_TEAM_ID
 TEAM_NAME = config.CENTER_TEAM
 GAME_LEN = timedelta(hours=2, minutes=5)     # earliest a tipped game can plausibly be final
-POLL_INTERVAL_S = 600                        # Torvik re-check cadence once polling starts
+CHECK_INTERVAL = timedelta(minutes=15)       # cadence of chained checks inside the poll window
 META_URL = "https://hoops.daboodah.com/data/{season}/meta.json"
 
 
@@ -82,6 +89,21 @@ def poll_start(tip: datetime) -> datetime:
 def cutoff_for(day: date) -> datetime:
     """Give up at 2:00 AM ET the next morning; the daily run is the backstop."""
     return datetime.combine(day + timedelta(days=1), dtime(2, 0), tzinfo=ET)
+
+
+def next_check(now: datetime, tip: datetime, day: date) -> datetime | None:
+    """When the next single check should run, or None when the night is over.
+
+    Before the poll window, the next check is the moment it opens; inside the
+    window it is one CHECK_INTERVAL from now; a next check at or past the
+    2:00 AM cutoff is no check at all (the daily run is the backstop)."""
+    start, cutoff = poll_start(tip), cutoff_for(day)
+    if now >= cutoff:
+        return None
+    if now < start:
+        return start
+    nxt = now + CHECK_INTERVAL
+    return nxt if nxt < cutoff else None
 
 
 def detect_game(rows: list, team: str, day_iso: str) -> bool:
@@ -186,27 +208,34 @@ def main() -> int:
         print("game-night: the live site already has today's game; nothing to do")
         return 0
 
+    now = datetime.now(ET)
     start, cutoff = poll_start(game["tip"]), cutoff_for(today)
-    while datetime.now(ET) < start:
-        time.sleep(min((start - datetime.now(ET)).total_seconds(), 300))
-    found = False
-    while datetime.now(ET) < cutoff:
-        if detect_game(torvik_rows(season), TEAM_NAME, day_iso):
-            found = True
-            break
+    if now >= cutoff:
+        print(f"game-night: cutoff {cutoff:%I:%M %p} ET reached and the game is still "
+              "not published; not publishing (the 05:52 ET VM run is the backstop)")
+        return 0
+    if now < start:
+        print(f"game-night: NEXT_CHECK {start:%Y-%m-%dT%H:%M:%S}")
+        print(f"game-night: the poll window opens at {start:%I:%M %p} ET "
+              "(tip + 2 h 05 min); nothing to do yet")
+        return 0
+    if not detect_game(torvik_rows(season), TEAM_NAME, day_iso):
+        nxt = next_check(now, game["tip"], today)
+        if nxt is not None:
+            print(f"game-night: NEXT_CHECK {nxt:%Y-%m-%dT%H:%M:%S}")
         print(f"game-night: Torvik has not posted the game yet "
-              f"({datetime.now(ET):%I:%M %p} ET); checking again in 10 min", flush=True)
-        time.sleep(POLL_INTERVAL_S)
-    if not found:
-        print(f"game-night: cutoff {cutoff:%I:%M %p} ET reached and Torvik still has not "
-              "posted the game; not publishing (the 05:52 ET VM run is the backstop)")
+              f"({now:%I:%M %p} ET); a later check will look again")
         return 0
 
     if already_published(live_meta(season), day_iso):
-        print("game-night: the live site was updated while waiting; nothing to do")
+        print("game-night: the live site was updated since the last check; nothing to do")
         return 0
 
     print("game-night: Torvik has the game; collecting fresh and publishing", flush=True)
+    # Refresh the cached schedule so the pipeline's GameTracker step reads the
+    # game as completed: a copy cached before the final buzzer hides it (that
+    # is what kept the 2026-12-03 game's GameTracker off the site).
+    fresh_schedule(season)
     _run([sys.executable, "scripts/collect_torvik.py", "--label", "vm", "--force"])
     _run(["bash", "scripts/run_pipeline_vm.sh"])
     if not wait_for_live(season, day_iso):
