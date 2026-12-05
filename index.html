@@ -54,8 +54,11 @@
   thead th{position:sticky;top:0;z-index:3}
   .stickybox{max-height:76vh;overflow-y:auto}
   /* Frozen identifier columns for the wide tables: they stay pinned while
-     the rest of the table scrolls sideways. Backgrounds must be opaque. */
-  #playerTable th:first-child,#playerTable td:first-child{position:sticky;left:0}
+     the rest of the table scrolls sideways. Backgrounds must be opaque.
+     The translateZ(0) keeps each frozen cell on its own layer: without it
+     Android Chrome intermittently paints frozen cells blank mid-scroll
+     (names missing until a repaint; seen 2026-12-05). */
+  #playerTable th:first-child,#playerTable td:first-child{position:sticky;left:0;transform:translateZ(0)}
   #playerTable td:first-child{background:#211e18;z-index:2}
   #playerTable th:first-child{z-index:4}
   #ratingsTable{border-collapse:separate;border-spacing:0}
@@ -63,9 +66,9 @@
      slide under it. One sticky column at left:0 needs no measured offsets,
      which is what made the four-column freeze fragile. Team cells are
      capped narrower; the longest names get an ellipsis. */
-  td.fzT{position:sticky;left:0;background:#211e18;z-index:2;max-width:148px;overflow:hidden;text-overflow:ellipsis}
+  td.fzT{position:sticky;left:0;background:#211e18;z-index:2;max-width:148px;overflow:hidden;text-overflow:ellipsis;transform:translateZ(0)}
   tr.focus td.fzT{background:#2a2620}
-  th.fzT{position:sticky;left:0;z-index:4;max-width:148px;box-shadow:inset 0 -2px 0 #ece7dd,inset -2px 0 0 #3d382e}
+  th.fzT{position:sticky;left:0;z-index:4;max-width:148px;transform:translateZ(0);box-shadow:inset 0 -2px 0 #ece7dd,inset -2px 0 0 #3d382e}
   td.fzT{box-shadow:inset -2px 0 0 #3d382e}
   select,input[type=search],input[type=text]{font-size:15px;padding:7px 9px;border:1.5px solid #6f675a;border-radius:7px;background:var(--surface);color:var(--text)}
   .combo{position:relative;display:inline-block}
@@ -1139,7 +1142,7 @@ function renderUpcoming(){
   const fr = teamRow(state.focus);
   const fAvg = rawAvgNum(state.focus);
   const ref = ptsMode ? (fAvg ? [fAvg[0], fAvg[1]] : null) : (fr ? [fr.AdjOE, fr.AdjDE] : null);
-  const col = "#c9c0ab";
+  const col = "var(--accent2)";
   const series = [
     { label: ptsMode ? "Avg points" : "AdjO", color: col, points: [] },
     { label: ptsMode ? "Avg allowed" : "AdjD", color: col, dash: true, points: [] },
@@ -1181,7 +1184,8 @@ function renderUpcoming(){
     return `<th data-k="${c.k}" class="${c.num ? "r" : "l"}"${active ? ` aria-sort="${sd > 0 ? "ascending" : "descending"}"` : ""}>${c.label}${active ? ` <span class="sarr">${sd > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
   }).join("") + "</tr>";
   const rowsHtml = sortedGames.map(g => {
-    const place = g.venue === "A" ? "@ " + g.opp : "vs " + g.opp + (g.venue === "N" ? " (N)" : "");
+    const apRk = state.polls ? state.polls.ap.get(g.opp) : null;
+    const place = (g.venue === "A" ? "@ " : "vs ") + g.opp + (apRk ? ` <span class="aprk">#${apRk}</span>` : "") + (g.venue === "N" ? " (N)" : "");
     const cell = k => { const v = upVal(g, k); return v === null || v === undefined ? `<td class="r"></td>` : `<td class="r">${fmt(v)}</td>`; };
     return `<tr><td>${fmtTs(g.ts)}</td><td class="l">${place}</td>${cell("adjO")}${cell("adjD")}${cell("avgPts")}${cell("avgAll")}</tr>`;
   }).join("");
@@ -1234,7 +1238,8 @@ function renderUpcoming(){
     t.setAttribute("y", UPH - 4);
     t.setAttribute("text-anchor", "middle");
     t.style.fill = "var(--gt)"; t.style.fontSize = "20px"; t.style.fontWeight = "600";
-    t.textContent = `${fmtTs(g.ts)} · ${g.venue === "A" ? "@ " : "vs "}${g.opp}${g.venue === "N" ? " (N)" : ""}`;
+    const apRk = state.polls ? state.polls.ap.get(g.opp) : null;
+    t.textContent = `${fmtTs(g.ts)} · ${g.venue === "A" ? "@ " : "vs "}${g.opp}${apRk ? " #" + apRk : ""}${g.venue === "N" ? " (N)" : ""}`;
     t.setAttribute("class", "up-mark");
     svg.appendChild(t);
     // Clamp by the label's real half-width: a long label on the first or
