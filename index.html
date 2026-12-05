@@ -487,13 +487,16 @@ function renderFocus(){
       const gm = fg[g-1];
       const label = gm ? `Game ${g} · ${gm.venue==="A" ? "@ " : "vs "}${gm.opp}` : `Game ${g}`;
       const t = document.createElementNS(ns, "text");
-      const cx = Math.min(Math.max(mx, 48 + 52), 1060 - 10 - 52);
-      t.setAttribute("x", cx); t.setAttribute("y", 341);
+      t.setAttribute("y", 341);
       t.setAttribute("text-anchor", "middle");
       t.style.fill = "var(--gt)"; t.style.fontSize = "20px"; t.style.fontWeight = "600";
       t.textContent = label;
       t.setAttribute("class", "sc-mark");
       svg.appendChild(t);
+      // Clamp by the label's real half-width, as in the upcoming chart.
+      let half = 52;
+      try{ const L = t.getComputedTextLength(); if(L > 0) half = L / 2; }catch(e){}
+      t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), 1060 - 10 - half - 2));
     });
   })();
   renderUpcoming();
@@ -1069,13 +1072,26 @@ async function loadUpcoming(){
     const id = await espnTeamId(team);
     if(!id) throw new Error("no ESPN id for " + team);
     const d = await (await fetch(`${ESPN_API}/teams/${id}/schedule`)).json();
-    const today = new Date(); today.setHours(0,0,0,0);
+    // A game stays here until its data is imported into the game log: not
+    // yet tipped (pre), in progress (in), or final today but not yet in
+    // the log (post). Anything older that never reaches the log (a
+    // non-D1 opponent Torvik does not import, say) drops off instead of
+    // haunting the list.
+    const etDay = ts => new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const todayET = etDay(Date.now());
+    const logged = new Set(state.games.filter(g => g.team === team).map(g => g.date));
     const games = [];
     for(const ev of (d.events || [])){
       const comp = ev.competitions?.[0];
-      if(!comp || comp.status?.type?.state !== "pre") continue;
+      if(!comp) continue;
+      const st = comp.status?.type?.state;
       const dt = new Date(ev.date);
-      if(isNaN(dt) || dt < today) continue;
+      if(isNaN(dt)) continue;
+      const day = etDay(dt);
+      if(st === "pre"){ if(day < todayET) continue; }
+      else if(st === "in"){ /* live right now: always include */ }
+      else if(st === "post"){ if(day !== todayET || logged.has(day)) continue; }
+      else continue;
       const comps = comp.competitors || [];
       const mine = comps.find(c=> espnResolve(c.team?.location || "") === team);
       const oppC = comps.find(c=> c !== mine);
@@ -1215,13 +1231,17 @@ function renderUpcoming(){
     });
     const g = up.games[i-1];
     const t = document.createElementNS(ns, "text");
-    const cx = Math.min(Math.max(mx, 48 + 52), 1060 - 10 - 52);
-    t.setAttribute("x", cx); t.setAttribute("y", UPH - 4);
+    t.setAttribute("y", UPH - 4);
     t.setAttribute("text-anchor", "middle");
     t.style.fill = "var(--gt)"; t.style.fontSize = "20px"; t.style.fontWeight = "600";
     t.textContent = `${fmtTs(g.ts)} · ${g.venue === "A" ? "@ " : "vs "}${g.opp}${g.venue === "N" ? " (N)" : ""}`;
     t.setAttribute("class", "up-mark");
     svg.appendChild(t);
+    // Clamp by the label's real half-width: a long label on the first or
+    // last game used to run off the chart's edge (its date got clipped).
+    let half = 52;
+    try{ const L = t.getComputedTextLength(); if(L > 0) half = L / 2; }catch(e){}
+    t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), 1060 - 10 - half - 2));
   });
 }
 
