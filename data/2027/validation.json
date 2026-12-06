@@ -1,32 +1,32 @@
 {
   "teams_matched": 365,
-  "spearman_adjem": 0.9448896039958247,
-  "spearman_barthag": 0.9450154606229165,
-  "pearson_adjem": 0.9537030135558985,
-  "mean_abs_rank_diff_all": 25.76986301369863,
-  "top30_mean_abs_rank_diff": 8.566666666666666,
-  "top30_overlap": 24,
-  "adjem_sd_ours": 12.952442001649143,
-  "adjem_sd_torvik": 12.579579466031623,
-  "adjem_mae": 3.075996289812359,
+  "spearman_adjem": 0.9478561187296873,
+  "spearman_barthag": 0.9479020193819206,
+  "pearson_adjem": 0.9559764022235425,
+  "mean_abs_rank_diff_all": 25.145205479452056,
+  "top30_mean_abs_rank_diff": 8.833333333333334,
+  "top30_overlap": 23,
+  "adjem_sd_ours": 12.92394408165922,
+  "adjem_sd_torvik": 12.564363500558192,
+  "adjem_mae": 3.0121872176843394,
   "indiana": {
     "ours_rank": 32,
-    "torvik_rank": 20,
+    "torvik_rank": 22,
     "ours": [
-      120.0,
-      101.0,
+      119.8,
+      100.9,
       18.9
     ],
     "torvik": [
-      121.4,
-      98.6,
+      120.8,
+      98.0,
       22.8
     ]
   },
   "accept": {
     "spearman>=0.98": false,
     "top30<=3.0": false,
-    "indiana<=10": false
+    "indiana<=10": true
   },
   "passed": false,
   "season": 2027,
