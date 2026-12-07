@@ -2,25 +2,25 @@
   "season": 2027,
   "collector": "vm",
   "user_agent": "hoops-report-pipeline/1.0 (daily cached pull; github.com/daboodah-oss/hoops-report)",
-  "collected_utc": "2026-12-06T10:47:45+00:00",
+  "collected_utc": "2026-12-07T10:47:37+00:00",
   "files": {
     "torvik_2027_gamestats.json": {
       "url": "https://barttorvik.com/getgamestats.php?year=2027&json=1",
-      "fetched_utc": "2026-12-06T10:47:37+00:00",
-      "bytes": 1583628,
-      "sha256": "b827af1fcd121b83daa7ef16cfb5fd25f6355a0e56624ad1479ff90775a5e082"
+      "fetched_utc": "2026-12-07T10:47:28+00:00",
+      "bytes": 1617850,
+      "sha256": "2e3878ea1cc3fcda7798e7219d78901e0ac2e16210984f03905f8906a6cb7edd"
     },
     "torvik_2027_team_results.csv": {
       "url": "https://barttorvik.com/2027_team_results.csv",
-      "fetched_utc": "2026-12-06T10:47:40+00:00",
-      "bytes": 206424,
-      "sha256": "af73d26c7901b39dcfc64d60466891afbb3c03dc5d9718980dc8d46e39d51250"
+      "fetched_utc": "2026-12-07T10:47:32+00:00",
+      "bytes": 206854,
+      "sha256": "5b79000ebc8930f8a386063ec96de4f0b324e086c8319f50756cc7a8520c265e"
     },
     "torvik_2027_players.json": {
       "url": "https://barttorvik.com/getadvstats.php?year=2027&json=1",
-      "fetched_utc": "2026-12-06T10:47:45+00:00",
-      "bytes": 2083449,
-      "sha256": "0f34211cc968c44bd8e26ceb5fc21dea435697137f9c4f317f0e8bb13fea31f9"
+      "fetched_utc": "2026-12-07T10:47:37+00:00",
+      "bytes": 2085416,
+      "sha256": "f56cfd32c09232a1a8f10c03fe0a5c5676f74c033081f045d3ef061a7f8ef482"
     }
   }
 }
