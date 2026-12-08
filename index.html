@@ -277,7 +277,7 @@ const fmtDate = iso => { if(!iso) return ""; const p = String(iso).split("-"); r
 
 function lineChart(series, opts){
   // series: [{label,color,points:[[x,y],...]}]; returns svg string
-  const W = opts.w || 1060, H = opts.h || 240, P = {l:48,r:10,t:10,b:24};
+  const W = opts.w || 1060, H = opts.h || 240, P = {l:48,r:10,t:22,b:24};
   let xs = [], ys = [];
   series.forEach(s=>s.points.forEach(p=>{xs.push(p[0]); ys.push(p[1]);}));
   (opts.hlines||[]).forEach(h=> ys.push(h.y));
@@ -471,7 +471,7 @@ function renderFocus(){
       const ns = "http://www.w3.org/2000/svg";
       const line = document.createElementNS(ns, "line");
       line.setAttribute("x1", mx); line.setAttribute("x2", mx);
-      line.setAttribute("y1", 10); line.setAttribute("y2", 414 - 24);
+      line.setAttribute("y1", 22); line.setAttribute("y2", 414 - 24);
       line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
       line.setAttribute("class", "sc-mark");
       svg.appendChild(line);
@@ -771,19 +771,19 @@ function renderGT(d, el, focusName, focusHome){
       (hasFG ? ` <button class="gt gtb${mode==="fg"?" on":""}" data-m="fg">FG%</button>` : "") + `</div>`;
     const sc = {};
     if(mode === "margin"){
-      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:360, zeroLine:true, zeroFill:true, vlines, x1:xEnd, scaleOut: sc}) +
+      html += lineChart([{label: focusName + " margin", color:"var(--accent)", points: marginPts}], {h:414, zeroLine:true, zeroFill:true, vlines, x1:xEnd, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusName} margin (points, by game minute)</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName} leading</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     } else if(mode === "fg"){
       html += lineChart([
         {label: focusPtsName + " FG%", color:"var(--accent)", points: focusFG},
         {label: oppName + " FG%", color:"var(--accent2)", points: oppFG}
-      ], {h:360, vlines, x1:xEnd, y0:0, y1:100, noPad:true, scaleOut: sc}) +
+      ], {h:414, vlines, x1:xEnd, y0:0, y1:100, noPad:true, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusPtsName} FG% (running)</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName} FG% (running)</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     } else {
       html += lineChart([
         {label: focusPtsName, color:"var(--accent)", points: focusPts},
         {label: oppName, color:"var(--accent2)", points: oppPts}
-      ], {h:360, vlines, x1:xEnd, scaleOut: sc}) +
+      ], {h:414, vlines, x1:xEnd, scaleOut: sc}) +
         `<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>${focusPtsName}</span><span><span class="sw" style="background:var(--accent2)"></span>${oppName}</span><span>Dashed verticals: halftime · end of regulation${d.periods>2 ? " · overtime" : ""}</span></div>`;
     }
     el.innerHTML = html;
@@ -830,7 +830,7 @@ function renderGT(d, el, focusName, focusHome){
           return n;
         };
         const x = 48 + (labelMin / xEnd) * (1060 - 48 - 10);
-        mk("line", {x1: x, x2: x, y1: 10, y2: 360 - 24, stroke: "var(--gt)", "stroke-width": 1.5});
+        mk("line", {x1: x, x2: x, y1: 22, y2: 414 - 24, stroke: "var(--gt)", "stroke-width": 1.5});
         // Score labels ride in solid chips beside the marker. A halo alone
         // lost the fight on a rising line: the line kept climbing through
         // the label's row past the tapped point. An opaque plate with a
@@ -839,7 +839,7 @@ function renderGT(d, el, focusName, focusHome){
         // actual line geometry around the tap.
         const pxLine = pts => pts.map(p => [sc.X(p[0]), sc.Y(p[1])]);
         const lines = mode === "margin" ? [pxLine(marginPts)] : mode === "fg" ? [pxLine(focusFG), pxLine(oppFG)] : [pxLine(focusPts), pxLine(oppPts)];
-        const tools = chipTools(svg, sc, lines, 336, "gt-mark");
+        const tools = chipTools(svg, sc, lines, 390, "gt-mark");
         const drawnRects = [];
         if(mode === "margin"){
           const txt = (margin >= 0 ? "+" : "") + margin;
@@ -855,7 +855,7 @@ function renderGT(d, el, focusName, focusHome){
         }
         // Clock under the axis at the marker, clamped so it never clips.
         const cx = Math.min(Math.max(x, 48 + 52), 1060 - 10 - 52);
-        mk("text", {x: cx, y: 356, "text-anchor": "middle", fill: "var(--gt)", "font-size": 20, "font-weight": 600}, clockText(labelMin));
+        mk("text", {x: cx, y: 410, "text-anchor": "middle", fill: "var(--gt)", "font-size": 20, "font-weight": 600}, clockText(labelMin));
       });
     }
   }
@@ -1217,7 +1217,7 @@ function renderUpcoming(){
     const ns = "http://www.w3.org/2000/svg";
     const line = document.createElementNS(ns, "line");
     line.setAttribute("x1", mx); line.setAttribute("x2", mx);
-    line.setAttribute("y1", 10); line.setAttribute("y2", UPH - 24);
+    line.setAttribute("y1", 22); line.setAttribute("y2", UPH - 24);
     line.setAttribute("stroke", "var(--gt)"); line.setAttribute("stroke-width", "1.5");
     line.setAttribute("class", "up-mark");
     svg.appendChild(line);
