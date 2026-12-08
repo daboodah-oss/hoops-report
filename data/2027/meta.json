@@ -1,15 +1,15 @@
 {
   "season": 2027,
-  "built_utc": "2026-12-08T00:30:51+00:00",
-  "games_d1": 1607,
+  "built_utc": "2026-12-08T02:21:13+00:00",
+  "games_d1": 1613,
   "teams": 365,
-  "last_game_date": "2026-12-06",
-  "league_avg": 108.008,
+  "last_game_date": "2026-12-07",
+  "league_avg": 108.0223,
   "iterations": 30,
   "box_order_check": {
-    "rows": 3214,
+    "rows": 3226,
     "mismatches": 0,
-    "naive_reading_wrong": 1607
+    "naive_reading_wrong": 1613
   },
   "engine": {
     "hca": 3.0,
@@ -29,31 +29,31 @@
     "check_center_team": {
       "team": "Indiana",
       "players": 16,
-      "player_pts_from_makes": 867.0,
-      "player_pts_from_ppg": 867.0,
-      "game_file_pts_d1": 867.0,
-      "game_file_games_d1": 10,
-      "player_max_gp": 10
+      "player_pts_from_makes": 958.0,
+      "player_pts_from_ppg": 958.0,
+      "game_file_pts_d1": 958.0,
+      "game_file_games_d1": 11,
+      "player_max_gp": 11
     }
   },
   "gametracker": {
-    "games": 10,
+    "games": 11,
     "unverified": []
   },
   "inputs": {
     "torvik_2027_gamestats.json": {
-      "fetched_utc": "2026-12-07T10:47:28+00:00",
-      "sha256": "2e3878ea1cc3fcda7798e7219d78901e0ac2e16210984f03905f8906a6cb7edd",
+      "fetched_utc": "2026-12-08T02:20:49+00:00",
+      "sha256": "bc10106961c1ab1fe468d0410a4bf73d5edcf7e693b364d6cd6bf06c9ae6bab3",
       "via": "collector"
     },
     "torvik_2027_team_results.csv": {
-      "fetched_utc": "2026-12-07T10:47:32+00:00",
-      "sha256": "5b79000ebc8930f8a386063ec96de4f0b324e086c8319f50756cc7a8520c265e",
+      "fetched_utc": "2026-12-08T02:20:53+00:00",
+      "sha256": "0a16b81937b414a808d5c0fa9deb7a26d9954a9e6860d710350d62a0d781f96f",
       "via": "collector"
     },
     "torvik_2027_players.json": {
-      "fetched_utc": "2026-12-07T10:47:37+00:00",
-      "sha256": "f56cfd32c09232a1a8f10c03fe0a5c5676f74c033081f045d3ef061a7f8ef482",
+      "fetched_utc": "2026-12-08T02:20:57+00:00",
+      "sha256": "18dfa97d6b2270dccab12e725cb3fb3c17d6667296278130cd58f79f35c4498f",
       "via": "collector"
     }
   }
