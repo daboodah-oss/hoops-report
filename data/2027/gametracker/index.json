@@ -118,5 +118,17 @@
    "home": 88,
    "away": 57
   }
+ },
+ {
+  "id": "401921882",
+  "date": "2026-12-07",
+  "name": "Indiana Hoosiers at Iowa Hawkeyes",
+  "final_score_matches": true,
+  "monotonic": true,
+  "fg_matches_boxscore": true,
+  "score": {
+   "home": 71,
+   "away": 91
+  }
  }
 ]
