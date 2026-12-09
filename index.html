@@ -279,7 +279,7 @@ const fmtDate = iso => { if(!iso) return ""; const p = String(iso).split("-"); r
 
 function lineChart(series, opts){
   // series: [{label,color,points:[[x,y],...]}]; returns svg string
-  const W = opts.w || 1060, H = opts.h || 240, P = {l:48,r:10,t:22,b:24};
+  const W = opts.w || 1060, H = opts.h || 240, P = {l:48,r:(opts.padR !== undefined ? opts.padR : 10),t:22,b:24};
   let xs = [], ys = [];
   series.forEach(s=>s.points.forEach(p=>{xs.push(p[0]); ys.push(p[1]);}));
   (opts.hlines||[]).forEach(h=> ys.push(h.y));
@@ -302,7 +302,10 @@ function lineChart(series, opts){
   // Horizontal reference lines (e.g. the focus team's own averages on
   // the Upcoming chart), drawn under the series.
   (opts.hlines||[]).forEach(h=>{ const y = Y(h.y);
-    g += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="${h.color}" stroke-width="1.5"${h.dash ? ' stroke-dasharray="6 4"' : ""} opacity="0.85"/>`; });
+    g += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="${h.color}" stroke-width="1.5"${h.dash ? ' stroke-dasharray="6 4"' : ""} opacity="0.85"/>`;
+    // A labeled reference line carries its value in the right margin,
+    // just past the frame, so it never collides with the data.
+    if(h.label) g += `<text x="${W-P.r+6}" y="${y+7}" style="fill:${h.color};font-size:20px;font-weight:600">${h.label}</text>`; });
   // With zeroFill, the (single) series is split into runs by sign around
   // zero, split at the interpolated crossing: each run gets its own fill
   // between the line and the zero line AND its own line color, the series
@@ -501,7 +504,7 @@ function renderFocus(){
       // Clamp by the label's real half-width, as in the upcoming chart.
       let half = 52;
       try{ const L = t.getComputedTextLength(); if(L > 0) half = L / 2; }catch(e){}
-      t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), 1060 - 10 - half - 2));
+      t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), scS.X(scS.x1) - half - 2));
     });
   })();
   renderUpcoming();
@@ -1152,8 +1155,8 @@ function renderUpcoming(){
   up.games.forEach((g,i)=>{ const v = val(g); if(v){ series[0].points.push([i+1, v[0]]); series[1].points.push([i+1, v[1]]); } });
   const UPH = 414;
   const scU = {};
-  chartEl.innerHTML = lineChart(series, { h: UPH, scaleOut: scU,
-    hlines: ref ? [{ y: ref[0], color: "var(--accent)" }, { y: ref[1], color: "var(--accent)", dash: true }] : [] });
+  chartEl.innerHTML = lineChart(series, { h: UPH, scaleOut: scU, padR: 66,
+    hlines: ref ? [{ y: ref[0], color: "var(--accent)", label: fmt(ref[0], 1) }, { y: ref[1], color: "var(--accent)", dash: true, label: fmt(ref[1], 1) }] : [] });
   legend.innerHTML = ptsMode
     ? `<span><span class="sw" style="background:${col}"></span>Opponents: solid = average points scored · dashed = average allowed</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = average scored · dashed = average allowed</span><span>Tap the chart for values.</span>`
     : `<span><span class="sw" style="background:${col}"></span>Opponents: solid = AdjO · dashed = AdjD (lower is better)</span><span><span class="sw" style="background:var(--accent)"></span>${state.focus}: solid = AdjO · dashed = AdjD</span><span>Tap the chart for values.</span>`;
@@ -1248,7 +1251,7 @@ function renderUpcoming(){
     // last game used to run off the chart's edge (its date got clipped).
     let half = 52;
     try{ const L = t.getComputedTextLength(); if(L > 0) half = L / 2; }catch(e){}
-    t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), 1060 - 10 - half - 2));
+    t.setAttribute("x", Math.min(Math.max(mx, 48 + half + 2), scU.X(scU.x1) - half - 2));
   });
 }
 
