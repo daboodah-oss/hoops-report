@@ -2,7 +2,7 @@
   "teams_matched": 365,
   "spearman_adjem": 0.9506464341856214,
   "spearman_barthag": 0.9511024793755539,
-  "pearson_adjem": 0.9589681627948844,
+  "pearson_adjem": 0.9589681627948845,
   "mean_abs_rank_diff_all": 24.438356164383563,
   "top30_mean_abs_rank_diff": 8.433333333333334,
   "top30_overlap": 24,
