@@ -130,5 +130,17 @@
    "home": 71,
    "away": 91
   }
+ },
+ {
+  "id": "401916293",
+  "date": "2026-12-12",
+  "name": "UCF Knights at Indiana Hoosiers",
+  "final_score_matches": true,
+  "monotonic": true,
+  "fg_matches_boxscore": true,
+  "score": {
+   "home": 82,
+   "away": 80
+  }
  }
 ]
