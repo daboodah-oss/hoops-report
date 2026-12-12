@@ -380,10 +380,7 @@ function rawAvgNum(name){
   const a = gs.reduce((s,g)=>s + (+g.allowed),0)/gs.length;
   return [f, a];
 }
-function rawAvg(name){
-  const n = rawAvgNum(name);
-  return n ? [fmt(n[0]), fmt(n[1])] : ["—","—"];
-}
+
 let _rawMap = null;
 function rawMap(){
   if(_rawMap) return _rawMap;
@@ -396,9 +393,14 @@ function rawMap(){
   for(const t in sums) _rawMap[t] = [sums[t][0]/sums[t][2], sums[t][1]/sums[t][2]];
   return _rawMap;
 }
-function rawCards(ra){
-  return `<div class="card raw"><div class="v">${ra[0]}</div><div class="k">Avg Points</div></div>` +
-         `<div class="card raw"><div class="v">${ra[1]}</div><div class="k">Avg Allowed</div></div>`;
+function rawCards(n){
+  // Dashed cards are the raw scoring averages (not adjusted ratings):
+  // points scored, points allowed, and the margin between them, all per
+  // game across wins and losses.
+  const v = n ? [fmt(n[0]), fmt(n[1]), sgn(n[0] - n[1])] : ["—", "—", "—"];
+  return `<div class="card raw"><div class="v">${v[0]}</div><div class="k">Avg Points</div></div>` +
+         `<div class="card raw"><div class="v">${v[1]}</div><div class="k">Avg Allowed</div></div>` +
+         `<div class="card raw"><div class="v">${v[2]}</div><div class="k">Avg Margin of Victory</div></div>`;
 }
 
 function renderFocus(){
@@ -409,9 +411,9 @@ function renderFocus(){
   document.getElementById("focusMeta").textContent = `${t.conf} · ratings through ${fmtDate(state.meta.last_game_date)}` + pollSuffix(t.team);
   const cards = [
     ["AdjEM", sgn(t.AdjEM), "AdjEM"], ["Adj Offense", fmt(t.AdjOE), "AdjO"], ["Adj Defense", fmt(t.AdjDE), "AdjD"],
-    ["Barthag", fmt(t.Barthag,3), "Barthag"], ["Pace", fmt(t.pace), "Pace"], ["Games", t.gp, ""]
+    ["Barthag", fmt(t.Barthag,3), "Barthag"], ["Pace", fmt(t.pace), "Pace"]
   ];
-  document.getElementById("focusCards").innerHTML = cards.map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvg(state.focus));
+  document.getElementById("focusCards").innerHTML = cards.map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvgNum(state.focus));
   wireCardClicks(document.getElementById("focusCards"), state.focus);
   // compare
   const cmp = state.cmp ? teamRow(state.cmp) : null;
@@ -423,8 +425,8 @@ function renderFocus(){
     document.getElementById("cmpMeta").textContent = pollSuffix(cmp.team).replace(/^ · /, "");
     document.getElementById("cmpCards").innerHTML = [
       ["AdjEM", sgn(cmp.AdjEM), "AdjEM"], ["Adj Offense", fmt(cmp.AdjOE), "AdjO"], ["Adj Defense", fmt(cmp.AdjDE), "AdjD"],
-      ["Barthag", fmt(cmp.Barthag,3), "Barthag"], ["Pace", fmt(cmp.pace), "Pace"], ["Games", cmp.gp, ""]
-    ].map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent2)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvg(state.cmp));
+      ["Barthag", fmt(cmp.Barthag,3), "Barthag"], ["Pace", fmt(cmp.pace), "Pace"]
+    ].map(c=>`<div class="card" data-m="${c[2]}" ${c[2]?'title="What is this?" style="cursor:pointer"':""}><div class="v" style="color:var(--accent2)">${c[1]}</div><div class="k">${c[0]}</div></div>`).join("") + rawCards(rawAvgNum(state.cmp));
     wireCardClicks(document.getElementById("cmpCards"), state.cmp);
   }
   // season chart: per-game values for focus (+ compare). Two modes on
