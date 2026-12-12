@@ -400,7 +400,7 @@ function rawCards(n){
   const v = n ? [fmt(n[0]), fmt(n[1]), sgn(n[0] - n[1])] : ["—", "—", "—"];
   return `<div class="card raw"><div class="v">${v[0]}</div><div class="k">Avg Points</div></div>` +
          `<div class="card raw"><div class="v">${v[1]}</div><div class="k">Avg Allowed</div></div>` +
-         `<div class="card raw"><div class="v">${v[2]}</div><div class="k">Avg Margin of Victory</div></div>`;
+         `<div class="card raw"><div class="v">${v[2]}</div><div class="k">Avg Margin</div></div>`;
 }
 
 function renderFocus(){
