@@ -142,5 +142,17 @@
    "home": 82,
    "away": 80
   }
+ },
+ {
+  "id": "401916294",
+  "date": "2026-12-18",
+  "name": "Missouri Tigers at Indiana Hoosiers",
+  "final_score_matches": true,
+  "monotonic": true,
+  "fg_matches_boxscore": true,
+  "score": {
+   "home": 92,
+   "away": 57
+  }
  }
 ]
