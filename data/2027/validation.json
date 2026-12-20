@@ -1,26 +1,26 @@
 {
   "teams_matched": 365,
-  "spearman_adjem": 0.9606757266986328,
-  "spearman_barthag": 0.9606900398052433,
-  "pearson_adjem": 0.9663299373812703,
-  "mean_abs_rank_diff_all": 21.747945205479454,
-  "top30_mean_abs_rank_diff": 6.933333333333334,
-  "top30_overlap": 25,
-  "adjem_sd_ours": 13.062253685753893,
-  "adjem_sd_torvik": 12.765181112720184,
-  "adjem_mae": 2.67137776500656,
+  "spearman_adjem": 0.9619826613987856,
+  "spearman_barthag": 0.9623515940605544,
+  "pearson_adjem": 0.9674354063713367,
+  "mean_abs_rank_diff_all": 21.4027397260274,
+  "top30_mean_abs_rank_diff": 7.466666666666667,
+  "top30_overlap": 24,
+  "adjem_sd_ours": 13.0625396830784,
+  "adjem_sd_torvik": 12.78062290604164,
+  "adjem_mae": 2.6324966380170816,
   "indiana": {
-    "ours_rank": 27,
+    "ours_rank": 25,
     "torvik_rank": 9,
     "ours": [
-      122.1,
+      122.2,
       100.4,
-      21.7
+      21.8
     ],
     "torvik": [
-      124.6,
-      97.9,
-      26.8
+      125.3,
+      98.3,
+      27.1
     ]
   },
   "accept": {
