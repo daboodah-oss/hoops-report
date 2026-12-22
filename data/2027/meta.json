@@ -1,15 +1,15 @@
 {
   "season": 2027,
-  "built_utc": "2026-12-21T20:14:19+00:00",
-  "games_d1": 2102,
+  "built_utc": "2026-12-22T10:52:53+00:00",
+  "games_d1": 2150,
   "teams": 365,
-  "last_game_date": "2026-12-20",
-  "league_avg": 108.1836,
+  "last_game_date": "2026-12-21",
+  "league_avg": 108.2097,
   "iterations": 33,
   "box_order_check": {
-    "rows": 4204,
+    "rows": 4300,
     "mismatches": 0,
-    "naive_reading_wrong": 2102
+    "naive_reading_wrong": 2150
   },
   "engine": {
     "hca": 3.0,
@@ -24,7 +24,7 @@
     "validation": "https://barttorvik.com/2027_team_results.csv"
   },
   "players": {
-    "rows": 5189,
+    "rows": 5191,
     "source": "https://barttorvik.com/getadvstats.php?year=2027&json=1",
     "check_center_team": {
       "team": "Indiana",
@@ -42,18 +42,18 @@
   },
   "inputs": {
     "torvik_2027_gamestats.json": {
-      "fetched_utc": "2026-12-21T10:47:23+00:00",
-      "sha256": "d98bebdca4edb39988d7186cf13da3dd68ee69c478970bea00002aa7dc85d422",
+      "fetched_utc": "2026-12-22T10:47:24+00:00",
+      "sha256": "0079bcc5af4394668c28c7fd863ad9971f4d51cd3c0b77cf1f2ef911745eafd4",
       "via": "collector"
     },
     "torvik_2027_team_results.csv": {
-      "fetched_utc": "2026-12-21T10:47:27+00:00",
-      "sha256": "d5719941eff1d94f3d337b0ef42a9a5ec8739cb468df1742d0bce46f76ded6c6",
+      "fetched_utc": "2026-12-22T10:47:28+00:00",
+      "sha256": "352adba953f3ce687275202256f9842ac58e4256a0f720cdaebcc981763dc059",
       "via": "collector"
     },
     "torvik_2027_players.json": {
-      "fetched_utc": "2026-12-21T10:47:31+00:00",
-      "sha256": "25478c291bd8107edbe1ea72d5f55f6a2ce358bf52ba210be0595ce85f81fee6",
+      "fetched_utc": "2026-12-22T10:47:33+00:00",
+      "sha256": "663d97a120e52f8d2aa4621127d001dbe9059123a311a74d5d80bf7ad51e3e77",
       "via": "collector"
     }
   }
