@@ -1285,13 +1285,38 @@ async function loadPolls(){
     };
     const ap = new Map(), cp = new Map(), apVotes = new Set(), cpVotes = new Set();
     let week = "";
+    const seen = new Set();
     for(const poll of (d.rankings||[])){
       const isAP = /AP/.test(poll.name||"");
+      seen.add(isAP ? "ap" : "cp");
       const rk = isAP ? ap : cp, vt = isAP ? apVotes : cpVotes;
       const m = /Week \d+/.exec(poll.headline||"");
       if(isAP && m) week = m[0];
       (poll.ranks||[]).forEach(r=>{ const t = resolve(r.team?.location||""); if(t) rk.set(t, r.current); });
       (poll.others||[]).forEach(r=>{ const t = resolve(r.team?.location||""); if(t) vt.add(t); });
+    }
+    // ESPN's feed sometimes omits a poll that simply had no new edition
+    // this week (e.g. the AP skipped the holiday week of Dec 28, 2026 and
+    // the feed carried only the Coaches Poll). Fall back to that poll's
+    // latest published edition via ESPN's core API, so the page always
+    // shows the latest available ranking. The core API names teams only
+    // by $ref id, which the baked ESPN_IDS map resolves back to names.
+    const byId = {};
+    for(const [nm, id] of Object.entries(ESPN_IDS)) byId[String(id)] = nm;
+    const year = d.latestSeason?.year || d.rankings?.[0]?.season?.year;
+    for(const avail of (d.availableRankings||[])){
+      const isAP = /AP/.test(avail.name||"");
+      if(seen.has(isAP ? "ap" : "cp") || !avail.week || !year) continue;
+      try{
+        const cu = `https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/${year}/types/${avail.seasonType||2}/weeks/${avail.week}/rankings/${avail.id}?lang=en&region=us`;
+        const cd = await (await fetch(cu)).json();
+        const rk = isAP ? ap : cp, vt = isAP ? apVotes : cpVotes;
+        const idOf = ref => { const mm = /\/teams\/(\d+)/.exec(ref||""); return mm ? byId[mm[1]] || null : null; };
+        (cd.ranks||[]).forEach(r=>{ const t = idOf(r.team?.$ref); if(t) rk.set(t, r.current); });
+        (cd.others||[]).forEach(r=>{ const t = idOf(r.team?.$ref); if(t) vt.add(t); });
+        const m = /Week \d+/.exec(cd.headline||"");
+        if(isAP && m && !week) week = m[0];
+      }catch(e){ /* leave that poll blank, as before */ }
     }
     state.polls = { ap, cp, apVotes, cpVotes };
     state.ratings.forEach(r=>{ r.apRk = ap.get(r.team) || 999; r.cpRk = cp.get(r.team) || 999; });
